@@ -53,7 +53,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 .card{background:var(--panel);border-radius:12px;padding:18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 .lines{display:grid;gap:8px;margin:14px 0}
-.line{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 120px 44px;gap:8px;align-items:end}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 120px 44px;gap:8px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}.line .find{grid-column:1/-1}
 .line .sum{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;white-space:nowrap}
 .line .hint{grid-column:1/-1;font-size:13px;margin-top:-4px}
 .hint.bad{color:var(--red)}.hint{color:var(--mute)}
@@ -68,7 +68,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 .note{font-size:13px;color:var(--mute);margin-top:14px}
 [hidden]{display:none!important}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0;padding-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--line)}
-.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.line>label:first-child{grid-column:1/-1}.line .sum{grid-column:1/3;justify-content:flex-start}}
+.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.line>label.find,.line>label.pick{grid-column:1/-1}.line .sum{grid-column:1/3;justify-content:flex-start}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tfoot tr{border-top:2px solid var(--ink)}}
 @media(prefers-reduced-motion:no-preference){main>section{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
@@ -206,6 +206,14 @@ const totText=d=>`Итого: ${fmt(d.lines.reduce((s,l)=>s+num(l.qty),0))} шт
 function refreshDoc(kind){const d=draft[kind],st=calc();
   for(const el of document.querySelectorAll('#lines .line')){const l=d.lines[+el.dataset.i];el.querySelector('.sum').textContent=money(num(l.qty)*num(l.price));const h=hintFor(kind,d,l,st),he=el.querySelector('.hint');he.textContent=h.t;he.classList.toggle('bad',!!h.bad)}
   $('#tot').innerHTML=totText(d)}
+const flat=x=>String(x||'').toLowerCase().replace(/[\s\/\-.,()]+/g,'');
+function optsHtml(kind,find,pid,st){
+  const q=flat(find);
+  let list=[...S.products].filter(([id,p])=>id===pid||((kind==='in'||st.get(id).stock>0)&&(!q||flat([p.sku,p.brand,p.model,p.size].join(' ')).includes(q)||flat(p.size+p.brand+p.model).includes(q))));
+  list.sort((a,b)=>(a[1].size||'').localeCompare(b[1].size||'')||label(a[1]).localeCompare(label(b[1])));
+  const more=list.length>200?list.length-200:0;list=list.slice(0,200);
+  return `<option value="">${list.length?(q?'Найдено: '+(list.length+more)+'. Выберите…':'Выберите шину…'):'Ничего не найдено'}</option>`+list.map(([id,p])=>`<option value="${esc(id)}"${id===pid?' selected':''}>${esc(p.size)} · ${esc(label(p))}${p.sku?' · '+esc(p.sku):''} (ост. ${fmt(st.get(id).stock)})</option>`).join('')+(more?`<option disabled>…ещё ${more}, уточните поиск</option>`:'');
+}
 function vDoc(kind,st){
   const K=KIND[kind];const d=draft[kind]||(draft[kind]=newDraft(kind,st));
   if(!S.products.size)return `<section><h2>${K.t}</h2><div class="empty">Сначала добавьте шины в <a href="#catalog">каталог</a>.</div></section>`;
@@ -213,7 +221,7 @@ function vDoc(kind,st){
   const need=new Map();for(const l of d.lines)if(l.pid)need.set(l.pid,(need.get(l.pid)||0)+num(l.qty));
   let total=0;
   const lines=d.lines.map((l,i)=>{const s=num(l.qty)*num(l.price);total+=s;const h=hintFor(kind,d,l,st);const hint=`<div class="hint${h.bad?' bad':''}">${h.t}</div>`;
-    return `<div class="line" data-i="${i}"><label>Шина<select data-k="pid"><option value="">Выберите шину…</option>${opts.map(([id,p])=>`<option value="${esc(id)}"${id===l.pid?' selected':''}>${esc(p.size)} · ${esc(label(p))}${p.season?' · '+esc(p.season):''} (ост. ${fmt(st.get(id).stock)})</option>`).join('')}</select></label>
+    return `<div class="line" data-i="${i}"><label class="find">Найти шину: артикул, размер или бренд<input data-k="find" value="${esc(l.find||'')}" placeholder="Например: R2794 или 205/55 R16" autocapitalize="off" autocorrect="off" spellcheck="false"></label><label class="pick">Шина<select data-k="pid">${optsHtml(kind,l.find,l.pid,st)}</select></label>
     <label>Кол-во, шт<input data-k="qty" inputmode="numeric" value="${esc(l.qty)}"></label><label>${kind==='in'?'Цена закупа':kind==='out'?'Цена продажи':'Оценка, ₸'}<input data-k="price" inputmode="decimal" value="${esc(l.price)}"></label>
     <div class="sum">${money(s)}</div><button class="x" data-del="${i}" aria-label="Убрать строку">×</button>${hint}</div>`}).join('');
   return `<section><h2>${K.t} шин</h2><p class="lead">${kind==='in'?'Поступление от поставщика: остаток увеличится.':kind==='out'?'Продажа или отгрузка клиенту: остаток уменьшится. Больше, чем есть на складе, провести нельзя.':'Брак, порезы, недостача при инвентаризации: остаток уменьшится.'}</p>
@@ -294,9 +302,11 @@ function openCard(pid){
   $('#modal').innerHTML=`<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="Карточка шины"><header><div><h2>${esc(label(p))}</h2><div class="t2">${esc(p.size)} · ${esc(p.season)} · ${esc(p.cat)}${p.sku?' · '+esc(p.sku):''}</div></div><button class="x" id="cls" aria-label="Закрыть">×</button></header>
   <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 16px"><div class="kpi"><span>Остаток</span><strong>${fmt(r.stock)} шт</strong></div><div class="kpi"><span>Ср. закуп</span><strong>${money(r.avg)}</strong></div><div class="kpi"><span>Цена продажи</span><strong>${p.price?money(p.price):'—'}</strong></div></div>
   ${used?`<table class="stack"><thead><tr><th>Дата</th><th>Документ</th><th>Контрагент</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Остаток</th></tr></thead><tbody>${mv.reverse().map(x=>`<tr><td>${ruDate(x.d.date)}</td><td class="${KIND[x.d.kind].cls}">${KIND[x.d.kind].t} ${esc(x.d.no)}</td><td>${esc(x.d.party)}</td><td class="n">${KIND[x.d.kind].sign>0?'+':'−'}${fmt(x.l.qty)}</td><td class="n">${money(x.l.price)}</td><td class="n t1">${fmt(x.bal)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Движений ещё не было.</div>'}
-  <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="ghost" id="cEdit">Изменить карточку</button>${used?'':`<button class="danger" id="cDel"${canWrite?'':' disabled'}>Удалить из каталога</button>`}</div></div></div>`;
+  <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">${r.stock>0&&canWrite?'<button id="cSell">Продать</button><button class="ghost" id="cWo">Списать</button>':''}<button class="ghost" id="cEdit">Изменить карточку</button>${used?'':`<button class="danger" id="cDel"${canWrite?'':' disabled'}>Удалить из каталога</button>`}</div></div></div>`;
   const close=()=>$('#modal').innerHTML='';
   $('#cls').onclick=close;$('#ov').onclick=e=>{if(e.target.id==='ov')close()};
+  const toDoc=k=>{close();const d=draft[k]||(draft[k]=newDraft(k,st));const line={pid,qty:'1',price:defPrice(k,pid,st),find:''};const e=d.lines.findIndex(l=>!l.pid);if(e>=0)d.lines[e]=line;else d.lines.push(line);ui.flash='';if(location.hash==='#'+k)render();else location.hash='#'+k};
+  if($('#cSell')){$('#cSell').onclick=()=>toDoc('out');$('#cWo').onclick=()=>toDoc('wo')}
   $('#cEdit').onclick=()=>{close();editId=pid;ui.pf=null;location.hash='#catalog';render()};
   if($('#cDel'))$('#cDel').onclick=async()=>{try{await db.doc('products/'+pid).delete();close()}catch(e){$('#cDel').textContent='Не удалось удалить'}};
 }
@@ -431,7 +441,7 @@ function vHelp(){return `<section style="max-width:760px"><h2>Как польз�
 <h3>1. Первый запуск: внесите то, что уже лежит на складе</h3><p>Проще всего загрузить таблицу Excel на вкладке <a href="#import">Приход из Excel</a>, где в столбцах указаны бренд, модель, размер, количество и цена закупа. Начальные остатки оформляются как обычный приход с поставщиком «Начальный остаток».</p>
 <h3>2. Пришла машина с завода: приход из Excel</h3><ol><li>Откройте <a href="#import">Приход из Excel</a> и выберите файл от завода.</li><li>Проверьте, правильно ли найдены столбцы. Если нет, выберите нужный столбец в списке.</li><li>Если бренда в файле нет, впишите его в поле «Бренд, если нет в файле».</li><li>Укажите дату, номер и завод. Посмотрите таблицу: «новая» значит, что такой шины ещё нет в каталоге, она добавится сама.</li><li>Нажмите «Провести приход».</li></ol><p>Образец таблицы можно скачать на той же вкладке.</p>
 <h3>3. Приход вручную</h3><p>На вкладке <a href="#in">Приход</a> выберите шину, укажите количество и цену закупа. Для нескольких моделей нажмите «Добавить строку». Затем «Провести приход».</p>
-<h3>4. Продажа: расход</h3><p>На вкладке <a href="#out">Расход</a> выберите шину и количество; цена продажи подставится из каталога. Продать больше, чем есть на складе, программа не даст.</p>
+<h3>4. Продажа: расход</h3><p>Два способа:</p><ol><li><b>Из остатков.</b> На вкладке <a href="#stock">Остатки</a> найдите шину поиском, нажмите на строку и в карточке нажмите «Продать». Откроется расход с этой шиной.</li><li><b>Сразу в расходе.</b> На вкладке <a href="#out">Расход</a> в поле «Найти шину» введите артикул или размер (например, R2794 или 205/55R16) и выберите шину из найденных.</li></ol><p>Укажите количество и цену продажи (если цена задана в каталоге, она подставится сама) и нажмите «Провести расход». Несколько шин в одной продаже: «Добавить строку». Остаток уменьшится сразу. Продать больше, чем есть на складе, программа не даст. В списке показываются только шины, которые есть в наличии.</p>
 <h3>5. Брак и недостача: списание</h3><p>На вкладке <a href="#wo">Списание</a> укажите шину, количество и причину.</p>
 <h3>6. Остатки</h3><p>Вкладка <a href="#stock">Остатки</a> показывает, что есть сейчас. «Заканчивается» появляется, когда остаток дошёл до минимума из каталога. Нажмите на строку, чтобы увидеть всю историю шины.</p>
 <h3>7. Ошибка в документе</h3><p>Откройте <a href="#journal">Журнал</a>, удалите неверный документ и проведите его заново.</p>
@@ -455,13 +465,17 @@ main.addEventListener('input',e=>{const t=e.target,v=view();
   if(t.id==='q'){ui.q=t.value;render();return}
   if(KIND[v]){const d=draft[v];
     if(t.id==='d_date')d.date=t.value;else if(t.id==='d_no')d.no=t.value;else if(t.id==='d_party')d.party=t.value;else if(t.id==='d_note')d.note=t.value;
-    else if(t.dataset.k){const i=+t.closest('.line').dataset.i;d.lines[i][t.dataset.k]=t.value;
+    else if(t.dataset.k==='find'){const line=t.closest('.line'),i=+line.dataset.i,l=d.lines[i],st=calc();l.find=t.value;
+      const sel=line.querySelector('select');sel.innerHTML=optsHtml(v,l.find,l.pid,st);
+      const real=[...sel.options].filter(o=>o.value);if(real.length===1&&l.pid!==real[0].value){l.pid=real[0].value;sel.value=l.pid;l.price=defPrice(v,l.pid,st);line.querySelector('[data-k=price]').value=l.price;if(!l.qty){l.qty='1';line.querySelector('[data-k=qty]').value='1'}}
+      refreshDoc(v)}
+    else if(t.dataset.k&&t.dataset.k!=='pid'){const i=+t.closest('.line').dataset.i;d.lines[i][t.dataset.k]=t.value;
       refreshDoc(v)}
   }});
 main.addEventListener('change',e=>{const t=e.target,v=view();
   if(keepForm(t))return;
   if(v==='import'){impChange(t);return}
-  if(KIND[v]&&t.dataset.k==='pid'){const d=draft[v],i=+t.closest('.line').dataset.i;d.lines[i].pid=t.value;d.lines[i].price=defPrice(v,t.value,calc());t.closest('.line').querySelector('[data-k=price]').value=d.lines[i].price;refreshDoc(v)}
+  if(KIND[v]&&t.dataset.k==='pid'){const d=draft[v],i=+t.closest('.line').dataset.i;d.lines[i].pid=t.value;d.lines[i].price=defPrice(v,t.value,calc());const ln=t.closest('.line');ln.querySelector('[data-k=price]').value=d.lines[i].price;if(t.value&&!d.lines[i].qty){d.lines[i].qty='1';ln.querySelector('[data-k=qty]').value='1'}refreshDoc(v)}
   if(t.id==='jf'||t.id==='rf'){ui.from=t.value;render()}if(t.id==='jt'||t.id==='rt'){ui.to=t.value;render()}});
 main.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;const v=view();
   if(t.dataset.f){ui.filter=t.dataset.f;render()}
