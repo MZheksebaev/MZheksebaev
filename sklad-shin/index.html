@@ -344,6 +344,7 @@ function impLines(){
   const out=[],skip=[];let n=0;
   for(const r of imp.rows.slice(imp.h+1)){n++;
     const g=k=>imp.map[k]>=0?String(r[imp.map[k]]??'').trim():'';
+    if(/итого|всего|total/i.test(g('model')+' '+g('size')+' '+g('brand')))continue;
     let model=g('model'),size=g('size'),brand=g('brand')||imp.defBrand.trim();
     if(size){const m=size.match(SIZE_RE);if(m&&m[0].length<size.length){model=(model+' '+size.replace(m[0],' ')).trim();size=m[0]}}
     if(!size){const m=model.match(SIZE_RE);if(m){size=m[0];model=model.replace(m[0],' ')}}
