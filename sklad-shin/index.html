@@ -96,10 +96,10 @@ const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function login(msg){
   if(document.getElementById('lg'))return;
   const d=document.createElement('div');d.className='ov';d.id='lg';
-  d.innerHTML='<form class="dlg" style="width:min(400px,100%)"><h2>Вход на склад</h2><p class="lead">Введите пароль склада.</p><p class="hint bad" id="lgm"></p><label>Пароль<input id="lgp" type="password" autocomplete="current-password" required></label><button style="margin-top:14px;width:100%">Войти</button></form>';
+  d.innerHTML='<form class="dlg" style="width:min(400px,100%)"><h2>Вход на склад</h2><p class="lead">Введите пароль склада.</p><p class="hint bad" id="lgm"></p><label>Пароль<input id="lgp" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required></label><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="lgs" style="width:20px;min-height:20px"> Показать пароль</label><button style="margin-top:14px;width:100%">Войти</button></form>';
   document.body.append(d);d.querySelector('#lgm').textContent=msg||'';
-  d.querySelector('form').onsubmit=e=>{e.preventDefault();pin=d.querySelector('#lgp').value.trim();try{localStorage.setItem(KEY,pin)}catch(e){}d.remove();load()};
-  setTimeout(()=>d.querySelector('#lgp').focus(),50);
+  d.querySelector('form').onsubmit=e=>{e.preventDefault();pin=d.querySelector('#lgp').value.trim().toLowerCase();try{localStorage.setItem(KEY,pin)}catch(e){}d.remove();load()};
+  d.querySelector('#lgs').onchange=e=>{d.querySelector('#lgp').type=e.target.checked?'text':'password'};setTimeout(()=>d.querySelector('#lgp').focus(),50);
 }
 async function api(method,path,body){
   const r=await fetch('/api/'+path,{method,headers:{'x-pin':pin,'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});

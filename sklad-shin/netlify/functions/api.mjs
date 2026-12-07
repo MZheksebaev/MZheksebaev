@@ -9,7 +9,7 @@ const store = (name) => getStore({ name, consistency: "strong" });
 export default async (req) => {
   const pin = Netlify.env.get("SKLAD_PIN");
   if (!pin) return json({ error: "Пароль склада не настроен (SKLAD_PIN)" }, 503);
-  if (req.headers.get("x-pin") !== pin) return json({ error: "Неверный пароль" }, 401);
+  if ((req.headers.get("x-pin") || "").trim().toLowerCase() !== pin.trim().toLowerCase()) return json({ error: "Неверный пароль" }, 401);
 
   const parts = new URL(req.url).pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
 
