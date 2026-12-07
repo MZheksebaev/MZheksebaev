@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Склад шин</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: рабочий складской инструмент, спокойный и точный, как хорошая учётная книга.
+   IDEA: складская карточка учёта (приход / расход / остаток) с полосой протектора вверху.
+   PICTURE: сам инструмент: цифры склада и таблица остатков в первом экране.
+   COLOUR and TYPE: белый, чернила #121212, сланцевый #2e6f8e для действий, красный #e3120b только для «нет / мало»; Source Serif 4 + Inter.
+   LAYOUT: заголовок и 4 цифры склада, ряд вкладок, одна рабочая область; на телефоне всё в колонку. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mute:light-dark(#5b6670,#9fb0ba);--line:light-dark(#d9e1e6,#28363e);--panel:light-dark(#e3ecf0,#18252c);--pri:light-dark(#2e6f8e,#5fa8cc);--red:light-dark(#e3120b,#ff5a4f);--ok:light-dark(#2d7a46,#5cc183);--warn:light-dark(#a86200,#f0a640)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.tread{height:14px;background:var(--ink);-webkit-mask:repeating-linear-gradient(115deg,#000 0 10px,transparent 10px 16px);mask:repeating-linear-gradient(115deg,#000 0 10px,transparent 10px 16px)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:28px 0 8px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+h1{font:600 clamp(32px,5vw,46px)/1.05 "Source Serif 4",Georgia,serif;margin:0;text-wrap:balance}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.sync{font-size:13px;color:var(--mute)}.sync b{color:var(--red);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin:18px 0 0}
+.kpi{padding:14px 16px 14px 0}.kpi+.kpi{padding-left:16px;border-left:1px solid var(--line)}
+.kpi span{display:block;font-size:13px;color:var(--mute)}.kpi strong{font-size:clamp(22px,3.4vw,32px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi.alert strong{color:var(--red)}
+nav{display:flex;gap:4px;overflow-x:auto;margin:18px 0 0;border-bottom:1px solid var(--line)}
+nav a{flex:none;padding:12px 14px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px}
+nav a.on{color:var(--ink);border-color:var(--pri)}nav a:focus-visible{outline:2px solid var(--pri)}
+main{padding:22px 0 60px}
+h2{font:600 22px/1.2 Inter,sans-serif;margin:0 0 4px}.lead{color:var(--mute);margin:0 0 16px;font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 14px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--pri);background:var(--pri);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--pri)}button.danger{background:transparent;color:var(--red);border-color:var(--red)}
+button.x{background:transparent;border:0;color:var(--mute);padding:0 10px;font-size:22px;font-weight:400}
+button:disabled{opacity:.5;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:transparent;color:var(--ink);font-weight:500}.seg button.on{background:var(--panel);color:var(--pri);font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:13px;color:var(--mute);font-weight:500;text-align:left;padding:8px 10px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.n{text-align:right;white-space:nowrap}th.n{text-align:right}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel)}
+tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
+.t1{font-weight:600}.t2{font-size:13px;color:var(--mute)}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;background:var(--panel)}
+.chip.out{color:#fff;background:var(--red)}.chip.low{color:var(--warn);background:transparent;border:1px solid var(--warn)}.chip.ok{color:var(--ok)}
+.k-in{color:var(--ok)}.k-out{color:var(--pri)}.k-wo{color:var(--red)}
+.card{background:var(--panel);border-radius:12px;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.lines{display:grid;gap:8px;margin:14px 0}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 120px 44px;gap:8px;align-items:end}
+.line .sum{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;white-space:nowrap}
+.line .hint{grid-column:1/-1;font-size:13px;margin-top:-4px}
+.hint.bad{color:var(--red)}.hint{color:var(--mute)}
+.total{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;border-top:2px solid var(--ink);padding-top:12px}
+.total strong{font-size:24px;white-space:nowrap}
+.empty{padding:36px 18px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+.msg{padding:10px 14px;border-radius:8px;margin:0 0 14px;font-size:15px;background:var(--panel)}.msg.bad{color:var(--red)}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;overflow:auto;z-index:9}
+.dlg{background:var(--bg);border-radius:14px;width:min(760px,100%);padding:22px;box-shadow:0 20px 60px rgb(0 0 0/.3)}
+.dlg header{padding:0 0 10px;align-items:start}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+[hidden]{display:none!important}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0;padding-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--line)}
+.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.line>label:first-child{grid-column:1/-1}.line .sum{grid-column:1/3;justify-content:flex-start}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tfoot tr{border-top:2px solid var(--ink)}}
+@media(prefers-reduced-motion:no-preference){main>section{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<div class="tread" aria-hidden="true"></div>
+<div class="wrap">
+<header><div><h1>Склад шин</h1><p class="sub">Приход, расход, списание, остатки и отчёт за период</p></div><div class="sync"><span id="sync">Подключаюсь к базе…</span> · <a href="#" onclick="skladLogout();return false" style="color:inherit">Выйти</a></div></header>
+<div class="kpis" id="kpis"></div>
+<nav id="nav">
+<a href="#stock">Остатки</a><a href="#in">Приход</a><a href="#out">Расход</a><a href="#wo">Списание</a><a href="#journal">Журнал</a><a href="#report">Отчёт</a><a href="#catalog">Каталог шин</a>
+</nav>
+<main id="main"></main>
+</div>
+<div id="modal"></div>
+<script>
+/* Хранилище для Netlify: те же вызовы, что у облака Claude, но через /api и Netlify Blobs */
+{
+const KEY='sklad_pin';
+let pin='';try{pin=localStorage.getItem(KEY)||''}catch(e){}
+const cache={products:[],docs:[]},subs={products:[],docs:[]};
+const snap=c=>({docs:cache[c].map(r=>{const {id,...v}=r;return{id,exists:true,data:()=>v}}),metadata:{fromCache:false,hasPendingWrites:false}});
+const fire=c=>subs[c].forEach(([f])=>f(snap(c)));
+const errAll=e=>{for(const c in subs)subs[c].forEach(([,er])=>er&&er(e))};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function login(msg){
+  if(document.getElementById('lg'))return;
+  const d=document.createElement('div');d.className='ov';d.id='lg';
+  d.innerHTML='<form class="dlg" style="width:min(400px,100%)"><h2>Вход на склад</h2><p class="lead">Введите пароль склада.</p><p class="hint bad" id="lgm"></p><label>Пароль<input id="lgp" type="password" autocomplete="current-password" required></label><button style="margin-top:14px;width:100%">Войти</button></form>';
+  document.body.append(d);d.querySelector('#lgm').textContent=msg||'';
+  d.querySelector('form').onsubmit=e=>{e.preventDefault();pin=d.querySelector('#lgp').value.trim();try{localStorage.setItem(KEY,pin)}catch(e){}d.remove();load()};
+  setTimeout(()=>d.querySelector('#lgp').focus(),50);
+}
+async function api(method,path,body){
+  const r=await fetch('/api/'+path,{method,headers:{'x-pin':pin,'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  if(r.status===401){try{localStorage.removeItem(KEY)}catch(e){}login('Неверный пароль.');throw{code:'invalid_argument',message:'Нужен вход'}}
+  if(!r.ok){let m='Ошибка сервера '+r.status;try{m=(await r.json()).error||m}catch(e){}throw{code:'unavailable',message:m}}
+  return r.json();
+}
+let busy=false;
+async function load(){
+  if(!pin){login();return}
+  if(busy)return;busy=true;
+  try{const d=await api('GET','data');cache.products=d.products||[];cache.docs=d.docs||[];fire('products');fire('docs')}
+  catch(e){if(e.message!=='Нужен вход'){const s=document.getElementById('sync');if(s)s.innerHTML='<b>Нет связи с сервером.</b> Повторю попытку.'}}
+  finally{busy=false}
+}
+const ref=(c,id)=>({id,path:c+'/'+id,
+  set:async v=>{await api('PUT',c+'/'+id,v);const i=cache[c].findIndex(r=>r.id===id),row={id,...v};if(i<0)cache[c].push(row);else cache[c][i]=row;fire(c)},
+  delete:async()=>{await api('DELETE',c+'/'+id);cache[c]=cache[c].filter(r=>r.id!==id);fire(c)}});
+const db={
+  collection:c=>({doc:id=>ref(c,id||newId()),onSnapshot:(f,er)=>{subs[c].push([f,er]);return()=>{}}}),
+  doc:p=>{const [c,id]=p.split('/');return ref(c,id)}
+};
+const downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
+window.claude={use:async k=>k==='db'?db:k==='downloads'?downloads:k==='user'?{can:async()=>true}:null};
+window.skladLogout=()=>{try{localStorage.removeItem(KEY)}catch(e){}pin='';location.reload()};
+setTimeout(load,0);
+setInterval(()=>{if(document.visibilityState==='visible'&&pin&&!document.querySelector('#main :focus'))load()},20000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
+}
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
+const fmt=n=>Math.round(n).toLocaleString('ru-RU');
+const money=n=>fmt(n)+' ₸';
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ds(new Date());
+const ruDate=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
+const KIND={in:{t:'Приход',p:'П',party:'Поставщик',cls:'k-in',sign:1},out:{t:'Расход',p:'Р',party:'Покупатель',cls:'k-out',sign:-1},wo:{t:'Списание',p:'С',party:'Причина',cls:'k-wo',sign:-1}};
+const SEASONS=['Лето','Зима','Всесезон'];
+const CATS=['Легковые','Внедорожник','Грузовые','Спецтехника'];
+
+let db=null,canWrite=true,online=false;
+const S={products:new Map(),docs:[]};
+let draft={in:null,out:null,wo:null};
+let ui={q:'',filter:'all',from:'',to:'',flash:''};
+const flash=()=>ui.flash?`<div class="msg">${esc(ui.flash)}</div>`:'';
+
+/* ---------- расчёты ---------- */
+const label=p=>p?[p.brand,p.model].filter(Boolean).join(' '):'Удалённая позиция';
+const sortedDocs=()=>[...S.docs].sort((a,b)=>(a.date+a.created).localeCompare(b.date+b.created));
+function calc(){
+  const m=new Map();
+  for(const id of S.products.keys())m.set(id,{stock:0,inQ:0,inSum:0,last:0});
+  for(const d of sortedDocs())for(const l of d.lines||[]){
+    const r=m.get(l.pid)||m.set(l.pid,{stock:0,inQ:0,inSum:0,last:0}).get(l.pid);
+    r.stock+=KIND[d.kind].sign*l.qty;
+    if(d.kind==='in'){r.inQ+=l.qty;r.inSum+=l.qty*l.price;r.last=l.price}
+  }
+  for(const r of m.values())r.avg=r.inQ?r.inSum/r.inQ:0;
+  return m;
+}
+function status(p,r){if(r.stock<=0)return['out','Нет в наличии'];if(p.min&&r.stock<=p.min)return['low','Заканчивается'];return['ok','В наличии']}
+
+/* ---------- шапка ---------- */
+function kpis(st){
+  let pcs=0,val=0,low=0;
+  for(const [id,p] of S.products){const r=st.get(id);pcs+=Math.max(r.stock,0);val+=Math.max(r.stock,0)*r.avg;if(status(p,r)[0]!=='ok')low++}
+  $('#kpis').innerHTML=`<div class="kpi"><span>Позиций в каталоге</span><strong>${fmt(S.products.size)}</strong></div><div class="kpi"><span>Шин на складе, шт</span><strong>${fmt(pcs)}</strong></div><div class="kpi"><span>Склад по закупке</span><strong>${money(val)}</strong></div><div class="kpi${low?' alert':''}"><span>Нет или заканчивается</span><strong>${fmt(low)}</strong></div>`;
+}
+
+/* ---------- остатки ---------- */
+function vStock(st){
+  const q=ui.q.toLowerCase();
+  let rows=[...S.products].map(([id,p])=>({id,p,r:st.get(id),s:status(p,st.get(id))}))
+    .filter(x=>!q||[x.p.brand,x.p.model,x.p.size,x.p.sku,x.p.season,x.p.cat].join(' ').toLowerCase().includes(q))
+    .filter(x=>ui.filter==='all'||(ui.filter==='low'?x.s[0]!=='ok':ui.filter==='out'?x.s[0]==='out':x.s[0]!=='out'))
+    .sort((a,b)=>(a.p.size||'').localeCompare(b.p.size||'')||label(a.p).localeCompare(label(b.p)));
+  const tot=rows.reduce((s,x)=>(s.q+=Math.max(x.r.stock,0),s.v+=Math.max(x.r.stock,0)*x.r.avg,s),{q:0,v:0});
+  const seg=[['all','Все'],['have','В наличии'],['low','Мало и нет'],['out','Нет']].map(([k,t])=>`<button data-f="${k}" class="${ui.filter===k?'on':''}">${t}</button>`).join('');
+  return `<section><h2>Остатки на сегодня</h2><p class="lead">Нажмите на строку: откроется карточка шины со всеми движениями.</p>
+  <div class="bar"><label style="flex:1 1 240px">Поиск<input id="q" value="${esc(ui.q)}" placeholder="Бренд, модель, размер 315/80…"></label><div class="seg" id="seg">${seg}</div><button class="ghost" id="csvStock">Скачать в Excel</button></div>
+  ${!S.products.size?`<div class="empty">Каталог пуст. Начните с вкладки <a href="#catalog">Каталог шин</a>: добавьте модели и размеры, потом оформите приход.</div>`:!rows.length?`<div class="empty">Ничего не найдено.</div>`:
+  `<table class="stack"><thead><tr><th>Шина</th><th>Размер</th><th>Сезон</th><th class="n">Остаток, шт</th><th class="n">Мин.</th><th class="n">Ср. закуп</th><th class="n">Цена продажи</th><th class="n">Сумма по закупке</th><th>Статус</th></tr></thead><tbody>
+  ${rows.map(x=>`<tr class="click" data-p="${esc(x.id)}"><td><div class="t1">${esc(label(x.p))}</div>${x.p.sku?`<div class="t2">${esc(x.p.sku)}</div>`:''}</td><td>${esc(x.p.size)}</td><td>${esc(x.p.season)}</td><td class="n t1">${fmt(x.r.stock)}</td><td class="n">${x.p.min?fmt(x.p.min):''}</td><td class="n">${x.r.avg?money(x.r.avg):''}</td><td class="n">${x.p.price?money(x.p.price):''}</td><td class="n">${money(Math.max(x.r.stock,0)*x.r.avg)}</td><td><span class="chip ${x.s[0]}">${x.s[1]}</span></td></tr>`).join('')}
+  </tbody><tfoot><tr><td>Итого</td><td></td><td></td><td class="n">${fmt(tot.q)}</td><td></td><td></td><td></td><td class="n">${money(tot.v)}</td><td></td></tr></tfoot></table>`}</section>`;
+}
+
+/* ---------- документ: приход / расход / списание ---------- */
+function newDraft(kind,st){
+  const n=S.docs.filter(d=>d.kind===kind).length+1;
+  return {kind,date:today(),no:KIND[kind].p+'-'+String(n).padStart(4,'0'),party:'',note:'',lines:[{pid:'',qty:'',price:''}]};
+}
+function defPrice(kind,pid,st){const p=S.products.get(pid),r=st.get(pid);if(!p||!r)return'';if(kind==='in')return r.last||'';if(kind==='out')return p.price||'';return Math.round(r.avg)||''}
+function hintFor(kind,d,l,st){const r=st.get(l.pid);if(!r)return{t:''};
+  if(kind==='in')return{t:`Сейчас на складе ${fmt(r.stock)} шт, станет ${fmt(r.stock+num(l.qty))}`};
+  const need=d.lines.reduce((s,x)=>s+(x.pid===l.pid?num(x.qty):0),0),left=r.stock-need;
+  return left<0?{t:`На складе только ${fmt(r.stock)} шт: не хватает ${fmt(-left)}`,bad:1}:{t:`На складе ${fmt(r.stock)} шт, останется ${fmt(left)}`}}
+const totText=d=>`Итого: ${fmt(d.lines.reduce((s,l)=>s+num(l.qty),0))} шт · <strong>${money(d.lines.reduce((s,l)=>s+num(l.qty)*num(l.price),0))}</strong>`;
+function refreshDoc(kind){const d=draft[kind],st=calc();
+  for(const el of document.querySelectorAll('#lines .line')){const l=d.lines[+el.dataset.i];el.querySelector('.sum').textContent=money(num(l.qty)*num(l.price));const h=hintFor(kind,d,l,st),he=el.querySelector('.hint');he.textContent=h.t;he.classList.toggle('bad',!!h.bad)}
+  $('#tot').innerHTML=totText(d)}
+function vDoc(kind,st){
+  const K=KIND[kind];const d=draft[kind]||(draft[kind]=newDraft(kind,st));
+  if(!S.products.size)return `<section><h2>${K.t}</h2><div class="empty">Сначала добавьте шины в <a href="#catalog">каталог</a>.</div></section>`;
+  const opts=[...S.products].sort((a,b)=>(a[1].size||'').localeCompare(b[1].size||'')||label(a[1]).localeCompare(label(b[1])));
+  const need=new Map();for(const l of d.lines)if(l.pid)need.set(l.pid,(need.get(l.pid)||0)+num(l.qty));
+  let total=0;
+  const lines=d.lines.map((l,i)=>{const s=num(l.qty)*num(l.price);total+=s;const h=hintFor(kind,d,l,st);const hint=`<div class="hint${h.bad?' bad':''}">${h.t}</div>`;
+    return `<div class="line" data-i="${i}"><label>Шина<select data-k="pid"><option value="">Выберите шину…</option>${opts.map(([id,p])=>`<option value="${esc(id)}"${id===l.pid?' selected':''}>${esc(p.size)} · ${esc(label(p))}${p.season?' · '+esc(p.season):''} (ост. ${fmt(st.get(id).stock)})</option>`).join('')}</select></label>
+    <label>Кол-во, шт<input data-k="qty" inputmode="numeric" value="${esc(l.qty)}"></label><label>${kind==='in'?'Цена закупа':kind==='out'?'Цена продажи':'Оценка, ₸'}<input data-k="price" inputmode="decimal" value="${esc(l.price)}"></label>
+    <div class="sum">${money(s)}</div><button class="x" data-del="${i}" aria-label="Убрать строку">×</button>${hint}</div>`}).join('');
+  return `<section><h2>${K.t} шин</h2><p class="lead">${kind==='in'?'Поступление от поставщика: остаток увеличится.':kind==='out'?'Продажа или отгрузка клиенту: остаток уменьшится. Больше, чем есть на складе, провести нельзя.':'Брак, порезы, недостача при инвентаризации: остаток уменьшится.'}</p>
+  <div id="dmsg">${flash()}</div><div class="card"><div class="grid"><label>Дата<input type="date" id="d_date" value="${esc(d.date)}"></label><label>Номер документа<input id="d_no" value="${esc(d.no)}"></label><label style="grid-column:span 2">${K.party}<input id="d_party" value="${esc(d.party)}" placeholder="${kind==='in'?'ТОО «Поставщик»':kind==='out'?'Покупатель или машина':'Брак, грыжа, недостача…'}"></label></div>
+  <div class="lines" id="lines">${lines}</div><button class="ghost" id="addLine">+ Добавить строку</button>
+  <label style="margin-top:14px">Примечание<input id="d_note" value="${esc(d.note)}"></label>
+  <div class="total" style="margin-top:16px"><div id="tot">${totText(d)}</div><div style="display:flex;gap:8px"><button class="ghost" id="clr">Очистить</button><button id="save"${canWrite?'':' disabled'}>Провести ${K.t.toLowerCase()}</button></div></div></div></section>`;
+}
+async function saveDoc(kind){
+  const d=draft[kind],st=calc(),msg=$('#dmsg');
+  const lines=d.lines.filter(l=>l.pid&&num(l.qty)>0).map(l=>({pid:l.pid,qty:Math.round(num(l.qty)),price:num(l.price)}));
+  const bad=t=>{ui.flash='';msg.innerHTML=`<div class="msg bad">${esc(t)}</div>`;msg.scrollIntoView({block:'nearest'})};
+  if(!lines.length)return bad('Добавьте хотя бы одну шину с количеством больше нуля.');
+  if(!d.date)return bad('Укажите дату.');
+  if(kind!=='in'){const need=new Map();for(const l of lines)need.set(l.pid,(need.get(l.pid)||0)+l.qty);
+    for(const [pid,q] of need){const s=st.get(pid).stock;if(q>s)return bad(`«${label(S.products.get(pid))}»: на складе ${s} шт, а в документе ${q}.`)}}
+  if(!db)return bad('Нет связи с базой: документ не сохранён.');
+  $('#save').disabled=true;
+  try{await db.collection('docs').doc().set({kind,date:d.date,no:d.no.trim(),party:d.party.trim(),note:d.note.trim(),lines,created:new Date().toISOString()});
+    draft[kind]=null;ui.flash=`${KIND[kind].t} ${d.no} проведён: ${lines.reduce((s,l)=>s+l.qty,0)} шт.`;render();
+  }catch(e){bad(e.code==='quota_exceeded'?'База заполнена: удалите старые документы или сделайте архив.':'Не удалось сохранить: '+(e.message||e.code));$('#save').disabled=false}
+}
+
+/* ---------- журнал ---------- */
+function vJournal(){
+  const list=sortedDocs().reverse().filter(d=>(!ui.from||d.date>=ui.from)&&(!ui.to||d.date<=ui.to));
+  return `<section><h2>Журнал документов</h2><p class="lead">Все приходы, расходы и списания, новые сверху. Ошибочный документ можно удалить: остатки пересчитаются.</p>
+  <div class="bar"><label>С<input type="date" id="jf" value="${esc(ui.from)}"></label><label>По<input type="date" id="jt" value="${esc(ui.to)}"></label></div>
+  ${!list.length?'<div class="empty">Документов пока нет.</div>':`<table class="stack"><thead><tr><th>Дата</th><th>Документ</th><th>Контрагент</th><th>Шины</th><th class="n">Шт</th><th class="n">Сумма</th><th></th></tr></thead><tbody>
+  ${list.map(d=>`<tr><td>${ruDate(d.date)}</td><td><span class="t1 ${KIND[d.kind].cls}">${KIND[d.kind].t}</span> <span class="t2">${esc(d.no)}</span></td><td>${esc(d.party)}${d.note?`<div class="t2">${esc(d.note)}</div>`:''}</td><td>${d.lines.map(l=>`<div>${esc(S.products.get(l.pid)?.size||'')} ${esc(label(S.products.get(l.pid)))} × ${fmt(l.qty)}</div>`).join('')}</td><td class="n">${fmt(d.lines.reduce((s,l)=>s+l.qty,0))}</td><td class="n">${money(d.lines.reduce((s,l)=>s+l.qty*l.price,0))}</td><td class="n"><button class="danger" data-deldoc="${esc(d.id)}"${canWrite?'':' disabled'}>Удалить</button></td></tr>`).join('')}</tbody></table>`}</section>`;
+}
+
+/* ---------- отчёт ---------- */
+function monthStart(){const d=new Date();return ds(new Date(d.getFullYear(),d.getMonth(),1))}
+function report(){
+  const f=ui.from||monthStart(),t=ui.to||today(),st=calc(),m=new Map();
+  const row=pid=>m.get(pid)||m.set(pid,{open:0,inQ:0,inS:0,outQ:0,outS:0,woQ:0,close:0}).get(pid);
+  for(const d of sortedDocs())for(const l of d.lines){const r=row(l.pid),sg=KIND[d.kind].sign*l.qty;
+    if(d.date<f)r.open+=sg;else if(d.date<=t){if(d.kind==='in'){r.inQ+=l.qty;r.inS+=l.qty*l.price}else if(d.kind==='out'){r.outQ+=l.qty;r.outS+=l.qty*l.price}else r.woQ+=l.qty}
+    if(d.date<=t)r.close+=sg}
+  const rows=[...m].filter(([,r])=>r.open||r.inQ||r.outQ||r.woQ||r.close).map(([pid,r])=>{const avg=st.get(pid)?.avg||0;return{pid,p:S.products.get(pid),...r,cost:r.outQ*avg}})
+    .sort((a,b)=>(a.p?.size||'').localeCompare(b.p?.size||''));
+  return{f,t,rows};
+}
+function vReport(){
+  const {f,t,rows}=report();const T=rows.reduce((s,r)=>{for(const k of['open','inQ','inS','outQ','outS','woQ','close','cost'])s[k]+=r[k];return s},{open:0,inQ:0,inS:0,outQ:0,outS:0,woQ:0,close:0,cost:0});
+  return `<section><h2>Оборотная ведомость</h2><p class="lead">Остаток на начало, приход, расход, списание и остаток на конец периода по каждой шине.</p>
+  <div class="bar"><label>С<input type="date" id="rf" value="${esc(f)}"></label><label>По<input type="date" id="rt" value="${esc(t)}"></label><button class="ghost" id="csvRep">Скачать в Excel</button></div>
+  <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 18px"><div class="kpi"><span>Закуплено</span><strong>${money(T.inS)}</strong></div><div class="kpi"><span>Продано</span><strong>${money(T.outS)}</strong></div><div class="kpi"><span>Себестоимость продаж</span><strong>${money(T.cost)}</strong></div><div class="kpi"><span>Валовая прибыль</span><strong>${money(T.outS-T.cost)}</strong></div></div>
+  ${!rows.length?'<div class="empty">За этот период движений нет.</div>':`<div class="scroll"><table><thead><tr><th>Шина</th><th class="n">Нач. остаток</th><th class="n">Приход</th><th class="n">Расход</th><th class="n">Списано</th><th class="n">Кон. остаток</th><th class="n">Продажи, ₸</th><th class="n">Прибыль, ₸</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td><div class="t1">${esc(label(r.p))}</div><div class="t2">${esc(r.p?.size)}</div></td><td class="n">${fmt(r.open)}</td><td class="n k-in">${r.inQ?'+'+fmt(r.inQ):''}</td><td class="n k-out">${r.outQ?'−'+fmt(r.outQ):''}</td><td class="n k-wo">${r.woQ?'−'+fmt(r.woQ):''}</td><td class="n t1">${fmt(r.close)}</td><td class="n">${r.outS?money(r.outS):''}</td><td class="n">${r.outQ?money(r.outS-r.cost):''}</td></tr>`).join('')}
+  </tbody><tfoot><tr><td>Итого, шт</td><td class="n">${fmt(T.open)}</td><td class="n">${fmt(T.inQ)}</td><td class="n">${fmt(T.outQ)}</td><td class="n">${fmt(T.woQ)}</td><td class="n">${fmt(T.close)}</td><td class="n">${money(T.outS)}</td><td class="n">${money(T.outS-T.cost)}</td></tr></tfoot></table></div>`}
+  <p class="note">Себестоимость считается по средней цене закупа каждой шины за всё время.</p></section>`;
+}
+
+/* ---------- каталог ---------- */
+let editId=null;
+function vCatalog(st){
+  const p=editId?S.products.get(editId)||{}:{};
+  const list=[...S.products].sort((a,b)=>(a[1].size||'').localeCompare(b[1].size||''));
+  return `<section><h2>Каталог шин</h2><p class="lead">Каждая позиция: бренд, модель и размер. Мин. остаток нужен для пометки «Заканчивается».</p><div id="cmsg">${flash()}</div>
+  <form class="card" id="pform"><div class="grid">
+  <label>Бренд<input name="brand" required value="${esc(p.brand)}" placeholder="Michelin"></label><label>Модель<input name="model" value="${esc(p.model)}" placeholder="X Multi D"></label>
+  <label>Размер<input name="size" required value="${esc(p.size)}" placeholder="315/80 R22.5"></label>
+  <label>Сезон<select name="season">${SEASONS.map(s=>`<option${s===p.season?' selected':''}>${s}</option>`).join('')}</select></label>
+  <label>Категория<select name="cat">${CATS.map(s=>`<option${s===p.cat?' selected':''}>${s}</option>`).join('')}</select></label>
+  <label>Артикул<input name="sku" value="${esc(p.sku)}"></label><label>Мин. остаток, шт<input name="min" inputmode="numeric" value="${esc(p.min??'')}"></label><label>Цена продажи, ₸<input name="price" inputmode="decimal" value="${esc(p.price??'')}"></label>
+  </div><div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button${canWrite?'':' disabled'}>${editId?'Сохранить изменения':'Добавить в каталог'}</button>${editId?'<button type="button" class="ghost" id="cancelEdit">Отмена</button>':''}</div></form>
+  ${list.length?`<table class="stack" style="margin-top:20px"><thead><tr><th>Шина</th><th>Размер</th><th>Сезон</th><th>Категория</th><th class="n">Остаток</th><th class="n">Цена</th><th></th></tr></thead><tbody>
+  ${list.map(([id,p])=>`<tr><td class="t1">${esc(label(p))}</td><td>${esc(p.size)}</td><td>${esc(p.season)}</td><td>${esc(p.cat)}</td><td class="n">${fmt(st.get(id).stock)}</td><td class="n">${p.price?money(p.price):''}</td><td class="n"><button class="ghost" data-edit="${esc(id)}">Изменить</button></td></tr>`).join('')}</tbody></table>`:''}</section>`;
+}
+
+/* ---------- карточка шины ---------- */
+function openCard(pid){
+  const p=S.products.get(pid),st=calc(),r=st.get(pid);let bal=0;
+  const mv=[];for(const d of sortedDocs())for(const l of d.lines)if(l.pid===pid){bal+=KIND[d.kind].sign*l.qty;mv.push({d,l,bal})}
+  const used=mv.length>0;
+  $('#modal').innerHTML=`<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="Карточка шины"><header><div><h2>${esc(label(p))}</h2><div class="t2">${esc(p.size)} · ${esc(p.season)} · ${esc(p.cat)}${p.sku?' · '+esc(p.sku):''}</div></div><button class="x" id="cls" aria-label="Закрыть">×</button></header>
+  <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 16px"><div class="kpi"><span>Остаток</span><strong>${fmt(r.stock)} шт</strong></div><div class="kpi"><span>Ср. закуп</span><strong>${money(r.avg)}</strong></div><div class="kpi"><span>Цена продажи</span><strong>${p.price?money(p.price):'—'}</strong></div></div>
+  ${used?`<table class="stack"><thead><tr><th>Дата</th><th>Документ</th><th>Контрагент</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Остаток</th></tr></thead><tbody>${mv.reverse().map(x=>`<tr><td>${ruDate(x.d.date)}</td><td class="${KIND[x.d.kind].cls}">${KIND[x.d.kind].t} ${esc(x.d.no)}</td><td>${esc(x.d.party)}</td><td class="n">${KIND[x.d.kind].sign>0?'+':'−'}${fmt(x.l.qty)}</td><td class="n">${money(x.l.price)}</td><td class="n t1">${fmt(x.bal)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Движений ещё не было.</div>'}
+  <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="ghost" id="cEdit">Изменить карточку</button>${used?'':`<button class="danger" id="cDel"${canWrite?'':' disabled'}>Удалить из каталога</button>`}</div></div></div>`;
+  const close=()=>$('#modal').innerHTML='';
+  $('#cls').onclick=close;$('#ov').onclick=e=>{if(e.target.id==='ov')close()};
+  $('#cEdit').onclick=()=>{close();editId=pid;location.hash='#catalog';render()};
+  if($('#cDel'))$('#cDel').onclick=async()=>{try{await db.doc('products/'+pid).delete();close()}catch(e){$('#cDel').textContent='Не удалось удалить'}};
+}
+function ask(text,ok){
+  $('#modal').innerHTML=`<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" style="width:min(440px,100%)"><p style="margin:0 0 18px">${esc(text)}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="ghost" id="no">Отмена</button><button class="danger" id="yes">Удалить</button></div></div></div>`;
+  $('#no').onclick=()=>$('#modal').innerHTML='';$('#yes').onclick=async()=>{$('#yes').disabled=true;await ok();$('#modal').innerHTML=''};
+}
+
+/* ---------- выгрузка ---------- */
+async function csv(name,rows){
+  const txt='﻿'+rows.map(r=>r.map(v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
+  const dl=await claude.use('downloads');
+  if(!dl){return}
+  try{await dl.save({filename:name,data:new Blob([txt],{type:'text/csv'})})}catch(e){}
+}
+
+/* ---------- отрисовка и события ---------- */
+const view=()=>{const h=location.hash.slice(1);return ['stock','in','out','wo','journal','report','catalog'].includes(h)?h:'stock'};
+function render(){
+  const st=calc(),v=view();kpis(st);
+  for(const a of document.querySelectorAll('nav a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v);
+  const fc=document.activeElement?.id,pos=document.activeElement?.selectionStart;
+  $('#main').innerHTML=v==='stock'?vStock(st):KIND[v]?vDoc(v,st):v==='journal'?vJournal():v==='report'?vReport():vCatalog(st);
+  if(fc&&document.getElementById(fc)&&fc==='q'){const el=$('#q');el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}
+}
+const main=$('#main');
+main.addEventListener('input',e=>{const t=e.target,v=view();
+  if(t.id==='q'){ui.q=t.value;render();return}
+  if(KIND[v]){const d=draft[v];
+    if(t.id==='d_date')d.date=t.value;else if(t.id==='d_no')d.no=t.value;else if(t.id==='d_party')d.party=t.value;else if(t.id==='d_note')d.note=t.value;
+    else if(t.dataset.k){const i=+t.closest('.line').dataset.i;d.lines[i][t.dataset.k]=t.value;
+      refreshDoc(v)}
+  }});
+main.addEventListener('change',e=>{const t=e.target,v=view();
+  if(KIND[v]&&t.dataset.k==='pid'){const d=draft[v],i=+t.closest('.line').dataset.i;d.lines[i].pid=t.value;d.lines[i].price=defPrice(v,t.value,calc());t.closest('.line').querySelector('[data-k=price]').value=d.lines[i].price;refreshDoc(v)}
+  if(t.id==='jf'||t.id==='rf'){ui.from=t.value;render()}if(t.id==='jt'||t.id==='rt'){ui.to=t.value;render()}});
+main.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;const v=view();
+  if(t.dataset.f){ui.filter=t.dataset.f;render()}
+  else if(t.dataset.p)openCard(t.dataset.p);
+  else if(t.id==='addLine'){draft[v].lines.push({pid:'',qty:'',price:''});render()}
+  else if(t.dataset.del!=null){draft[v].lines.splice(+t.dataset.del,1);if(!draft[v].lines.length)draft[v].lines.push({pid:'',qty:'',price:''});render()}
+  else if(t.id==='clr'){draft[v]=null;render()}
+  else if(t.id==='save')saveDoc(v);
+  else if(t.dataset.edit){editId=t.dataset.edit;render();scrollTo({top:0})}
+  else if(t.id==='cancelEdit'){editId=null;render()}
+  else if(t.dataset.deldoc){const d=S.docs.find(x=>x.id===t.dataset.deldoc);ask(`Удалить ${KIND[d.kind].t.toLowerCase()} ${d.no} от ${ruDate(d.date)}? Остатки пересчитаются.`,()=>db.doc('docs/'+d.id).delete().catch(()=>{}))}
+  else if(t.id==='csvStock'){const st=calc();csv('ostatki-'+today()+'.csv',[['Бренд','Модель','Размер','Сезон','Категория','Артикул','Остаток, шт','Мин.','Ср. закуп, ₸','Цена продажи, ₸','Сумма по закупке, ₸'],...[...S.products].map(([id,p])=>{const r=st.get(id);return[p.brand,p.model,p.size,p.season,p.cat,p.sku,r.stock,p.min||'',Math.round(r.avg),p.price||'',Math.round(Math.max(r.stock,0)*r.avg)]})])}
+  else if(t.id==='csvRep'){const {f,t:to,rows}=report();csv(`vedomost-${f}-${to}.csv`,[['Бренд','Модель','Размер','Нач. остаток','Приход','Сумма прихода, ₸','Расход','Продажи, ₸','Списано','Кон. остаток','Прибыль, ₸'],...rows.map(r=>[r.p?.brand,r.p?.model,r.p?.size,r.open,r.inQ,Math.round(r.inS),r.outQ,Math.round(r.outS),r.woQ,r.close,Math.round(r.outS-r.cost)])])}
+});
+main.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.preventDefault();
+  const f=new FormData(e.target),o={};for(const k of['brand','model','size','season','cat','sku'])o[k]=String(f.get(k)||'').trim();
+  o.min=Math.round(num(f.get('min')));o.price=num(f.get('price'));
+  if(!db){$('#cmsg').innerHTML='<div class="msg bad">Нет связи с базой: позиция не сохранена.</div>';return}
+  const dup=[...S.products].find(([id,p])=>id!==editId&&p.brand.toLowerCase()===o.brand.toLowerCase()&&(p.model||'').toLowerCase()===o.model.toLowerCase()&&p.size.replace(/\s/g,'')===o.size.replace(/\s/g,''));
+  if(dup){$('#cmsg').innerHTML='<div class="msg bad">Такая шина уже есть в каталоге.</div>';return}
+  try{if(editId)await db.doc('products/'+editId).set({...S.products.get(editId),...o});else await db.collection('products').doc().set({...o,created:new Date().toISOString()});
+    const was=editId;editId=null;ui.flash=`${was?'Изменения сохранены':'Добавлено'}: ${o.brand} ${o.model} ${o.size}`;render();
+  }catch(err){$('#cmsg').innerHTML=`<div class="msg bad">Не удалось сохранить: ${esc(err.message||err.code)}</div>`}
+});
+addEventListener('hashchange',()=>{ui.flash='';render();scrollTo({top:0})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').innerHTML=''});
+render();
+
+/* ---------- подключение к базе ---------- */
+(async()=>{
+  db=await claude.use('db');
+  const sync=$('#sync');
+  if(!db){sync.innerHTML='<b>База недоступна.</b>';return}
+  try{const u=await claude.use('user');if(u){const w=await u.can('data.write');if(w===false){canWrite=false;sync.textContent='Только просмотр';render()}}}catch(e){}
+  let got=0;const timer=setTimeout(()=>{if(got<2)sync.innerHTML='<b>База пока не отвечает.</b> Данные могут быть неполными.'},10000);
+  const done=snap=>{if(!snap.metadata.fromCache&&++got>=2){clearTimeout(timer);if(canWrite)sync.textContent='Данные сохраняются в облаке'}};
+  const fail=e=>{clearTimeout(timer);sync.innerHTML='<b>Связь с базой потеряна.</b> Обновите страницу позже.'};
+  let seenP=false,seenD=false;
+  db.collection('products').onSnapshot(s=>{S.products=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache&&!seenP){seenP=true;done(s)}keepRender()},fail);
+  db.collection('docs').onSnapshot(s=>{S.docs=s.docs.map(d=>({id:d.id,...d.data()})).filter(d=>KIND[d.kind]&&Array.isArray(d.lines)).map(d=>({...d,lines:d.lines.filter(l=>l&&typeof l.pid==='string').map(l=>({pid:l.pid,qty:num(l.qty),price:num(l.price)}))}));if(!s.metadata.fromCache&&!seenD){seenD=true;done(s)}keepRender()},fail);
+})();
+let pending=false;
+function keepRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&a.matches('input,textarea')&&a.id!=='q'){pending=true;return}render()}
+main.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!main.contains(document.activeElement)){pending=false;render()}},0));
+}
+</script>
+</body>
+</html>
