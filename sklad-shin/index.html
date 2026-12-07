@@ -55,7 +55,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 .lines{display:grid;gap:8px;margin:14px 0}
 .line{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 120px 44px;gap:8px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}.line .find{grid-column:1/-1}
 .line .sum{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;white-space:nowrap}
-.line .hint{grid-column:1/-1;font-size:13px;margin-top:-4px}
+.line .hint{grid-column:1/-1;font-size:15px;white-space:pre-line;margin:0}.line .hint:empty{display:none}.line .hint{color:var(--ink);font-weight:500}.line .hint.bad{color:var(--red)}
 .hint.bad{color:var(--red)}.hint{color:var(--mute)}
 .total{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;border-top:2px solid var(--ink);padding-top:12px}
 .total strong{font-size:24px;white-space:nowrap}
@@ -198,10 +198,12 @@ function newDraft(kind,st){
   return {kind,date:today(),no:KIND[kind].p+'-'+String(n).padStart(4,'0'),party:'',note:'',lines:[{pid:'',qty:'',price:''}]};
 }
 function defPrice(kind,pid,st){const p=S.products.get(pid),r=st.get(pid);if(!p||!r)return'';if(kind==='in')return r.last||'';if(kind==='out')return p.price||'';return Math.round(r.avg)||''}
-function hintFor(kind,d,l,st){const r=st.get(l.pid);if(!r)return{t:''};
-  if(kind==='in')return{t:`Сейчас на складе ${fmt(r.stock)} шт, станет ${fmt(r.stock+num(l.qty))}`};
+function hintFor(kind,d,l,st){const r=st.get(l.pid);
+  if(!r)return l.find&&l.find.trim()?{t:'Шина с таким артикулом не найдена. Проверьте артикул или выберите шину из списка.',bad:1}:{t:''};
+  const p=S.products.get(l.pid),nm=[p.sku,label(p),p.size,p.season].filter(Boolean).join(' · ')+'\n';
+  if(kind==='in')return{t:nm+`Сейчас на складе ${fmt(r.stock)} шт, станет ${fmt(r.stock+num(l.qty))}`};
   const need=d.lines.reduce((s,x)=>s+(x.pid===l.pid?num(x.qty):0),0),left=r.stock-need;
-  return left<0?{t:`На складе только ${fmt(r.stock)} шт: не хватает ${fmt(-left)}`,bad:1}:{t:`На складе ${fmt(r.stock)} шт, останется ${fmt(left)}`}}
+  return left<0?{t:nm+`На складе только ${fmt(r.stock)} шт: не хватает ${fmt(-left)}`,bad:1}:{t:nm+`На складе ${fmt(r.stock)} шт → останется ${fmt(left)}`}}
 const totText=d=>`Итого: ${fmt(d.lines.reduce((s,l)=>s+num(l.qty),0))} шт · <strong>${money(d.lines.reduce((s,l)=>s+num(l.qty)*num(l.price),0))}</strong>`;
 function refreshDoc(kind){const d=draft[kind],st=calc();
   for(const el of document.querySelectorAll('#lines .line')){const l=d.lines[+el.dataset.i];el.querySelector('.sum').textContent=money(num(l.qty)*num(l.price));const h=hintFor(kind,d,l,st),he=el.querySelector('.hint');he.textContent=h.t;he.classList.toggle('bad',!!h.bad)}
@@ -221,12 +223,12 @@ function vDoc(kind,st){
   const need=new Map();for(const l of d.lines)if(l.pid)need.set(l.pid,(need.get(l.pid)||0)+num(l.qty));
   let total=0;
   const lines=d.lines.map((l,i)=>{const s=num(l.qty)*num(l.price);total+=s;const h=hintFor(kind,d,l,st);const hint=`<div class="hint${h.bad?' bad':''}">${h.t}</div>`;
-    return `<div class="line" data-i="${i}"><label class="find">Найти шину: артикул, размер или бренд<input data-k="find" value="${esc(l.find||'')}" placeholder="Например: R2794 или 205/55 R16" autocapitalize="off" autocorrect="off" spellcheck="false"></label><label class="pick">Шина<select data-k="pid">${optsHtml(kind,l.find,l.pid,st)}</select></label>
+    return `<div class="line" data-i="${i}"><label class="find">Артикул<input data-k="find" value="${esc(l.find||'')}" placeholder="Например: R8185" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>${hint}<label class="pick">или выберите шину из списка (можно искать по размеру в поле выше)<select data-k="pid">${optsHtml(kind,l.find,l.pid,st)}</select></label>
     <label>Кол-во, шт<input data-k="qty" inputmode="numeric" value="${esc(l.qty)}"></label><label>${kind==='in'?'Цена закупа':kind==='out'?'Цена продажи':'Оценка, ₸'}<input data-k="price" inputmode="decimal" value="${esc(l.price)}"></label>
-    <div class="sum">${money(s)}</div><button class="x" data-del="${i}" aria-label="Убрать строку">×</button>${hint}</div>`}).join('');
+    <div class="sum">${money(s)}</div><button class="x" data-del="${i}" aria-label="Убрать строку">×</button></div>`}).join('');
   return `<section><h2>${K.t} шин</h2><p class="lead">${kind==='in'?'Поступление от поставщика: остаток увеличится.':kind==='out'?'Продажа или отгрузка клиенту: остаток уменьшится. Больше, чем есть на складе, провести нельзя.':'Брак, порезы, недостача при инвентаризации: остаток уменьшится.'}</p>
-  <div id="dmsg">${flash()}</div><div class="card"><div class="grid"><label>Дата<input type="date" id="d_date" value="${esc(d.date)}"></label><label>Номер документа<input id="d_no" value="${esc(d.no)}"></label><label style="grid-column:span 2">${K.party}<input id="d_party" value="${esc(d.party)}" placeholder="${kind==='in'?'ТОО «Поставщик»':kind==='out'?'Покупатель или машина':'Брак, грыжа, недостача…'}"></label></div>
-  <div class="lines" id="lines">${lines}</div><button class="ghost" id="addLine">+ Добавить строку</button>
+  <div id="dmsg">${flash()}</div><div class="card"><div class="lines" id="lines" style="margin-top:0">${lines}</div><button class="ghost" id="addLine">+ Ещё шина в эту ${kind==='out'?'продажу':'операцию'}</button>
+  <div class="grid" style="margin-top:16px"><label style="grid-column:span 2">${K.party}<input id="d_party" value="${esc(d.party)}" placeholder="${kind==='in'?'ТОО «Поставщик»':kind==='out'?'Необязательно':'Брак, грыжа, недостача…'}"></label><label>Дата<input type="date" id="d_date" value="${esc(d.date)}"></label><label>Номер (ставится сам)<input id="d_no" value="${esc(d.no)}"></label></div>
   <label style="margin-top:14px">Примечание<input id="d_note" value="${esc(d.note)}"></label>
   <div class="total" style="margin-top:16px"><div id="tot">${totText(d)}</div><div style="display:flex;gap:8px"><button class="ghost" id="clr">Очистить</button><button id="save"${canWrite?'':' disabled'}>Провести ${K.t.toLowerCase()}</button></div></div></div></section>`;
 }
@@ -240,8 +242,8 @@ async function saveDoc(kind){
     for(const [pid,q] of need){const s=st.get(pid).stock;if(q>s)return bad(`«${label(S.products.get(pid))}»: на складе ${s} шт, а в документе ${q}.`)}}
   if(!db)return bad('Нет связи с базой: документ не сохранён.');
   $('#save').disabled=true;
-  try{await db.collection('docs').doc().set({kind,date:d.date,no:d.no.trim(),party:d.party.trim(),note:d.note.trim(),lines,created:new Date().toISOString()});
-    draft[kind]=null;ui.flash=`${KIND[kind].t} ${d.no} проведён: ${lines.reduce((s,l)=>s+l.qty,0)} шт.`;render();
+  try{await db.collection('docs').doc().set({kind,date:d.date,no:d.no.trim()||nextNo(kind),party:d.party.trim(),note:d.note.trim(),lines,created:new Date().toISOString()});
+    draft[kind]=null;const st2=calc();ui.flash=`${KIND[kind].t} проведён. `+lines.map(l=>{const p=S.products.get(l.pid);return `${p?.sku||''} ${label(p)} ${p?.size||''}: ${kind==='in'?'+':'−'}${l.qty} шт, на складе теперь ${fmt(st2.get(l.pid)?.stock??0)} шт.`}).join(' ');render();focusFind();
   }catch(e){bad(e.code==='quota_exceeded'?'База заполнена: удалите старые документы или сделайте архив.':'Не удалось сохранить: '+(e.message||e.code));$('#save').disabled=false}
 }
 
@@ -466,8 +468,12 @@ main.addEventListener('input',e=>{const t=e.target,v=view();
   if(KIND[v]){const d=draft[v];
     if(t.id==='d_date')d.date=t.value;else if(t.id==='d_no')d.no=t.value;else if(t.id==='d_party')d.party=t.value;else if(t.id==='d_note')d.note=t.value;
     else if(t.dataset.k==='find'){const line=t.closest('.line'),i=+line.dataset.i,l=d.lines[i],st=calc();l.find=t.value;
+      const fq=flat(l.find);const exact=fq?[...S.products].find(([id,p])=>p.sku&&flat(p.sku)===fq):null;
+      if(exact){l.pid=exact[0]}else if(l.pid&&fq&&!flat(S.products.get(l.pid)?.sku).startsWith(fq)&&!flat([S.products.get(l.pid)?.size,S.products.get(l.pid)?.brand].join('')).includes(fq))l.pid='';
       const sel=line.querySelector('select');sel.innerHTML=optsHtml(v,l.find,l.pid,st);
-      const real=[...sel.options].filter(o=>o.value);if(real.length===1&&l.pid!==real[0].value){l.pid=real[0].value;sel.value=l.pid;l.price=defPrice(v,l.pid,st);line.querySelector('[data-k=price]').value=l.price;if(!l.qty){l.qty='1';line.querySelector('[data-k=qty]').value='1'}}
+      const real=[...sel.options].filter(o=>o.value);
+      if(exact){sel.value=l.pid;l.price=l.price||defPrice(v,l.pid,st);line.querySelector('[data-k=price]').value=l.price;if(!l.qty){l.qty='1';line.querySelector('[data-k=qty]').value='1'}}
+      else if(real.length===1&&l.pid!==real[0].value){l.pid=real[0].value;sel.value=l.pid;l.price=defPrice(v,l.pid,st);line.querySelector('[data-k=price]').value=l.price;if(!l.qty){l.qty='1';line.querySelector('[data-k=qty]').value='1'}}
       refreshDoc(v)}
     else if(t.dataset.k&&t.dataset.k!=='pid'){const i=+t.closest('.line').dataset.i;d.lines[i][t.dataset.k]=t.value;
       refreshDoc(v)}
@@ -501,7 +507,8 @@ main.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.preve
     const was=editId;editId=null;ui.pf=null;ui.flash=`${was?'Изменения сохранены':'Добавлено'}: ${o.brand} ${o.model} ${o.size}`;render();
   }catch(err){$('#cmsg').innerHTML=`<div class="msg bad">Не удалось сохранить: ${esc(err.message||err.code)}</div>`}
 });
-addEventListener('hashchange',()=>{ui.flash='';render();scrollTo({top:0})});
+addEventListener('hashchange',()=>{ui.flash='';render();scrollTo({top:0});focusFind()});
+function focusFind(){const v=view();if(KIND[v]){const f=[...document.querySelectorAll('[data-k=find]')].find(x=>!x.value);if(f&&!draft[v].lines.some(l=>l.pid))setTimeout(()=>f.focus(),60)}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').innerHTML=''});
 render();
 
