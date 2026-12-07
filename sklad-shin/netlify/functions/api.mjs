@@ -27,6 +27,27 @@ export default async (req) => {
     return json(out);
   }
 
+  if (req.method === "POST" && parts[0] === "bulk" && parts.length === 1) {
+    const text = await req.text();
+    if (text.length > 4000000) return json({ error: "Слишком большой файл" }, 413);
+    let b;
+    try { b = JSON.parse(text); } catch { return json({ error: "Неверные данные" }, 400); }
+    const jobs = [];
+    for (const k of KINDS) {
+      const list = Array.isArray(b?.[k]) ? b[k] : [];
+      for (const row of list) {
+        if (!row || typeof row !== "object" || !ID.test(String(row.id || ""))) return json({ error: "Неверные данные" }, 400);
+        const { id, ...v } = row;
+        jobs.push([k, id, v]);
+      }
+    }
+    if (jobs.length > 3000) return json({ error: "Слишком много строк за раз" }, 413);
+    for (let i = 0; i < jobs.length; i += 20) {
+      await Promise.all(jobs.slice(i, i + 20).map(([k, id, v]) => store(k).setJSON(id, v)));
+    }
+    return json({ ok: true, saved: jobs.length });
+  }
+
   const [kind, id] = parts;
   if (parts.length !== 2 || !KINDS.includes(kind) || !ID.test(id)) return json({ error: "Неверный адрес" }, 400);
   const st = store(kind);

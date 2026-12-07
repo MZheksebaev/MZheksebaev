@@ -30,7 +30,7 @@ nav{display:flex;gap:4px;overflow-x:auto;margin:18px 0 0;border-bottom:1px solid
 nav a{flex:none;padding:12px 14px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px}
 nav a.on{color:var(--ink);border-color:var(--pri)}nav a:focus-visible{outline:2px solid var(--pri)}
 main{padding:22px 0 60px}
-h2{font:600 22px/1.2 Inter,sans-serif;margin:0 0 4px}.lead{color:var(--mute);margin:0 0 16px;font-size:15px}
+h2{font:600 22px/1.2 Inter,sans-serif;margin:0 0 4px}h3{font:600 17px/1.3 Inter,sans-serif;margin:22px 0 6px}main ol{padding-left:1.3em}main li{margin:4px 0}.lead{color:var(--mute);margin:0 0 16px;font-size:15px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 14px}
 label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px;width:100%}
@@ -78,7 +78,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 <header><div><h1>Склад шин</h1><p class="sub">Приход, расход, списание, остатки и отчёт за период</p></div><div class="sync"><span id="sync">Подключаюсь к базе…</span> · <a href="#" onclick="skladLogout();return false" style="color:inherit">Выйти</a></div></header>
 <div class="kpis" id="kpis"></div>
 <nav id="nav">
-<a href="#stock">Остатки</a><a href="#in">Приход</a><a href="#out">Расход</a><a href="#wo">Списание</a><a href="#journal">Журнал</a><a href="#report">Отчёт</a><a href="#catalog">Каталог шин</a>
+<a href="#stock">Остатки</a><a href="#in">Приход</a><a href="#import">Приход из Excel</a><a href="#out">Расход</a><a href="#wo">Списание</a><a href="#journal">Журнал</a><a href="#report">Отчёт</a><a href="#catalog">Каталог шин</a><a href="#help">Инструкция</a>
 </nav>
 <main id="main"></main>
 </div>
@@ -107,11 +107,11 @@ async function api(method,path,body){
   if(!r.ok){let m='Ошибка сервера '+r.status;try{m=(await r.json()).error||m}catch(e){}throw{code:'unavailable',message:m}}
   return r.json();
 }
-let busy=false;
+let busy=false,lastSig='';
 async function load(){
   if(!pin){login();return}
   if(busy)return;busy=true;
-  try{const d=await api('GET','data');cache.products=d.products||[];cache.docs=d.docs||[];fire('products');fire('docs')}
+  try{const d=await api('GET','data');const sig=JSON.stringify(d);if(sig!==lastSig){lastSig=sig;cache.products=d.products||[];cache.docs=d.docs||[];fire('products');fire('docs')}else{const s=document.getElementById('sync');if(s&&s.querySelector('b'))s.textContent='Данные сохраняются в облаке'}}
   catch(e){if(e.message!=='Нужен вход'){const s=document.getElementById('sync');if(s)s.innerHTML='<b>Нет связи с сервером.</b> Повторю попытку.'}}
   finally{busy=false}
 }
@@ -120,7 +120,8 @@ const ref=(c,id)=>({id,path:c+'/'+id,
   delete:async()=>{await api('DELETE',c+'/'+id);cache[c]=cache[c].filter(r=>r.id!==id);fire(c)}});
 const db={
   collection:c=>({doc:id=>ref(c,id||newId()),onSnapshot:(f,er)=>{subs[c].push([f,er]);return()=>{}}}),
-  doc:p=>{const [c,id]=p.split('/');return ref(c,id)}
+  doc:p=>{const [c,id]=p.split('/');return ref(c,id)},
+  bulk:async b=>{await api('POST','bulk',b);for(const c of ['products','docs'])for(const row of b[c]||[]){const i=cache[c].findIndex(r=>r.id===row.id);if(i<0)cache[c].push(row);else cache[c][i]=row}fire('products');fire('docs')}
 };
 const downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
 window.claude={use:async k=>k==='db'?db:k==='downloads'?downloads:k==='user'?{can:async()=>true}:null};
@@ -148,7 +149,7 @@ const CATS=['Легковые','Внедорожник','Грузовые','Сп
 let db=null,canWrite=true,online=false;
 const S={products:new Map(),docs:[]};
 let draft={in:null,out:null,wo:null};
-let ui={q:'',filter:'all',from:'',to:'',flash:''};
+let ui={q:'',filter:'all',from:'',to:'',flash:'',pf:null};
 const flash=()=>ui.flash?`<div class="msg">${esc(ui.flash)}</div>`:'';
 
 /* ---------- расчёты ---------- */
@@ -185,7 +186,7 @@ function vStock(st){
   const seg=[['all','Все'],['have','В наличии'],['low','Мало и нет'],['out','Нет']].map(([k,t])=>`<button data-f="${k}" class="${ui.filter===k?'on':''}">${t}</button>`).join('');
   return `<section><h2>Остатки на сегодня</h2><p class="lead">Нажмите на строку: откроется карточка шины со всеми движениями.</p>
   <div class="bar"><label style="flex:1 1 240px">Поиск<input id="q" value="${esc(ui.q)}" placeholder="Бренд, модель, размер 315/80…"></label><div class="seg" id="seg">${seg}</div><button class="ghost" id="csvStock">Скачать в Excel</button></div>
-  ${!S.products.size?`<div class="empty">Каталог пуст. Начните с вкладки <a href="#catalog">Каталог шин</a>: добавьте модели и размеры, потом оформите приход.</div>`:!rows.length?`<div class="empty">Ничего не найдено.</div>`:
+  ${!S.products.size?`<div class="empty">Склад пока пуст. Загрузите накладную завода на вкладке <a href="#import">Приход из Excel</a> или добавьте шины в <a href="#catalog">каталог</a>. Как всё устроено, смотрите в <a href="#help">инструкции</a>.</div>`:!rows.length?`<div class="empty">Ничего не найдено.</div>`:
   `<table class="stack"><thead><tr><th>Шина</th><th>Размер</th><th>Сезон</th><th class="n">Остаток, шт</th><th class="n">Мин.</th><th class="n">Ср. закуп</th><th class="n">Цена продажи</th><th class="n">Сумма по закупке</th><th>Статус</th></tr></thead><tbody>
   ${rows.map(x=>`<tr class="click" data-p="${esc(x.id)}"><td><div class="t1">${esc(label(x.p))}</div>${x.p.sku?`<div class="t2">${esc(x.p.sku)}</div>`:''}</td><td>${esc(x.p.size)}</td><td>${esc(x.p.season)}</td><td class="n t1">${fmt(x.r.stock)}</td><td class="n">${x.p.min?fmt(x.p.min):''}</td><td class="n">${x.r.avg?money(x.r.avg):''}</td><td class="n">${x.p.price?money(x.p.price):''}</td><td class="n">${money(Math.max(x.r.stock,0)*x.r.avg)}</td><td><span class="chip ${x.s[0]}">${x.s[1]}</span></td></tr>`).join('')}
   </tbody><tfoot><tr><td>Итого</td><td></td><td></td><td class="n">${fmt(tot.q)}</td><td></td><td></td><td></td><td class="n">${money(tot.v)}</td><td></td></tr></tfoot></table>`}</section>`;
@@ -271,7 +272,7 @@ function vReport(){
 /* ---------- каталог ---------- */
 let editId=null;
 function vCatalog(st){
-  const p=editId?S.products.get(editId)||{}:{};
+  const p=ui.pf||(editId?S.products.get(editId)||{}:{});
   const list=[...S.products].sort((a,b)=>(a[1].size||'').localeCompare(b[1].size||''));
   return `<section><h2>Каталог шин</h2><p class="lead">Каждая позиция: бренд, модель и размер. Мин. остаток нужен для пометки «Заканчивается».</p><div id="cmsg">${flash()}</div>
   <form class="card" id="pform"><div class="grid">
@@ -296,7 +297,7 @@ function openCard(pid){
   <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="ghost" id="cEdit">Изменить карточку</button>${used?'':`<button class="danger" id="cDel"${canWrite?'':' disabled'}>Удалить из каталога</button>`}</div></div></div>`;
   const close=()=>$('#modal').innerHTML='';
   $('#cls').onclick=close;$('#ov').onclick=e=>{if(e.target.id==='ov')close()};
-  $('#cEdit').onclick=()=>{close();editId=pid;location.hash='#catalog';render()};
+  $('#cEdit').onclick=()=>{close();editId=pid;ui.pf=null;location.hash='#catalog';render()};
   if($('#cDel'))$('#cDel').onclick=async()=>{try{await db.doc('products/'+pid).delete();close()}catch(e){$('#cDel').textContent='Не удалось удалить'}};
 }
 function ask(text,ok){
@@ -312,17 +313,133 @@ async function csv(name,rows){
   try{await dl.save({filename:name,data:new Blob([txt],{type:'text/csv'})})}catch(e){}
 }
 
+
+/* ---------- приход из Excel ---------- */
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const nextNo=kind=>KIND[kind].p+'-'+String(S.docs.filter(d=>d.kind===kind).length+1).padStart(4,'0');
+const FIELDS=[['brand','Бренд'],['model','Модель / наименование'],['size','Размер'],['qty','Количество, шт'],['price','Цена закупа за 1 шт'],['season','Сезон'],['sku','Артикул']];
+const GUESS={brand:/бренд|марка|производ|brand|manufact/i,model:/модел|наимен|номенкл|товар|model|name|описан/i,size:/размер|типораз|size/i,qty:/кол|qty|quant|шт/i,price:/цена|price/i,season:/сезон|season/i,sku:/артик|код|sku|article/i};
+const SIZE_RE=/\d{3}\s?\/\s?\d{2}\s?Z?R\s?\d{2}(?:[.,]\d)?C?|\d{2}(?:[.,]\d{1,2})?\s?R\s?\d{2}(?:[.,]\d)?|\d{2}[.,]\d{1,2}\s?-\s?\d{2}/i;
+const normSize=x=>String(x||'').toUpperCase().replace(/\s+/g,'').replace(',','.').replace(/(\d)(Z?R)(\d)/,'$1 $2$3');
+const keyOf=(b,m,z)=>[b,m,normSize(z)].map(x=>String(x||'').toLowerCase().replace(/\s+/g,'')).join('|');
+let imp=null;
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='/xlsx.full.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('Не удалось загрузить модуль Excel. Проверьте интернет.'));document.head.append(sc)})}
+async function readFile(f){
+  ui.flash='';imp={busy:true};render();
+  try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    imp={wb,file:f.name,sheet:wb.SheetNames[0],date:today(),no:nextNo('in'),party:'',defBrand:'',season:'Лето',cat:'Легковые',onlyCat:false};pickSheet()}
+  catch(e){imp={err:'Не получилось прочитать файл: '+(e.message||e)}}
+  render();
+}
+function pickSheet(){
+  const rows=XLSX.utils.sheet_to_json(imp.wb.Sheets[imp.sheet],{header:1,defval:'',raw:true}).filter(r=>r.some(c=>String(c).trim()!==''));
+  imp.rows=rows;let best=0,bi=0;
+  for(let i=0;i<Math.min(20,rows.length);i++){const sc=Object.values(GUESS).filter(re=>rows[i].some(c=>typeof c==='string'&&re.test(c))).length;if(sc>best){best=sc;bi=i}}
+  imp.h=bi;imp.map={};const hdr=rows[bi]||[],used=new Set();
+  for(const [k] of FIELDS){const j=hdr.findIndex((c,j)=>!used.has(j)&&typeof c==='string'&&GUESS[k].test(c));imp.map[k]=j;if(j>=0)used.add(j)}
+}
+function seasonOf(v){const x=String(v||'').toLowerCase();return /всесез|all.?season|m\+s/.test(x)?'Всесезон':/зим|winter/.test(x)?'Зима':/лет|summer/.test(x)?'Лето':''}
+function impLines(){
+  const known=new Map();for(const [id,p] of S.products)known.set(keyOf(p.brand,p.model,p.size),id);
+  const out=[],skip=[];let n=0;
+  for(const r of imp.rows.slice(imp.h+1)){n++;
+    const g=k=>imp.map[k]>=0?String(r[imp.map[k]]??'').trim():'';
+    let model=g('model'),size=g('size'),brand=g('brand')||imp.defBrand.trim();
+    if(!size){const m=model.match(SIZE_RE);if(m){size=m[0];model=model.replace(m[0],'').replace(/\s{2,}/g,' ').trim()}}
+    if(!brand&&model){const w=model.split(/\s+/);brand=w.shift();model=w.join(' ')}
+    const qty=Math.round(num(g('qty')));
+    if(!brand&&!model&&!size)continue;
+    if(/итого|всего|total/i.test(brand+' '+model)){continue}
+    if(!imp.onlyCat&&qty<=0){skip.push(n);continue}
+    let sea=seasonOf(g('season'));if(!sea){sea=seasonOf(model);if(sea)model=model.replace(/\(?\s*(всесезонн?\S*|зимн?\S*|зима|летн?\S*|лето)\s*\)?/i,' ').replace(/\s{2,}/g,' ').trim()}
+    size=normSize(size);const key=keyOf(brand,model,size);
+    out.push({brand,model,size,season:sea||imp.season,sku:g('sku'),qty,price:num(g('price')),key,pid:known.get(key)||''});
+  }
+  return{out,skip};
+}
+function vImport(){
+  if(!imp||imp.err)return `<section><h2>Приход из Excel</h2><p class="lead">Загрузите накладную или спецификацию завода (.xlsx, .xls или .csv). Программа сама найдёт столбцы, создаст новые позиции в каталоге и проведёт приход одним документом.</p>
+  ${imp&&imp.err?`<div class="msg bad">${esc(imp.err)}</div>`:''}${flash()}
+  <div class="card"><label>Файл от завода<input type="file" id="xfile" accept=".xlsx,.xls,.csv"></label>
+  <p class="note">Нужны столбцы: модель (или наименование), размер, количество. Желательно: бренд, цена закупа, сезон. Если размер написан внутри наименования, например «Michelin X Multi D 315/80 R22.5», программа отделит его сама.</p>
+  <button class="ghost" id="xtpl">Скачать образец таблицы</button></div></section>`;
+  if(imp.busy)return `<section><h2>Приход из Excel</h2><div class="empty">Читаю файл…</div></section>`;
+  const hdr=imp.rows[imp.h]||[],cols=Math.max(0,...imp.rows.slice(0,50).map(r=>r.length));
+  const L=i=>{let s='',n=i+1;while(n){s=String.fromCharCode(65+(n-1)%26)+s;n=Math.floor((n-1)/26)}return s};
+  const colOpts=k=>`<option value="-1">— нет —</option>`+Array.from({length:cols},(_,i)=>`<option value="${i}"${imp.map[k]===i?' selected':''}>${L(i)}: ${esc(String(hdr[i]??'').slice(0,30))}</option>`).join('');
+  const {out,skip}=impLines(),fresh=new Set(out.filter(l=>!l.pid).map(l=>l.key));
+  const pcs=out.reduce((s,l)=>s+l.qty,0),sum=out.reduce((s,l)=>s+l.qty*l.price,0);
+  const need=imp.map.qty<0&&!imp.onlyCat;
+  return `<section><h2>Приход из Excel</h2><p class="lead">Файл «${esc(imp.file)}». Проверьте, правильно ли найдены столбцы, и посмотрите строки ниже.</p><div id="dmsg"></div>
+  <div class="card">
+  ${imp.wb.SheetNames.length>1?`<label style="max-width:320px;margin-bottom:12px">Лист<select id="xsheet">${imp.wb.SheetNames.map(n=>`<option${n===imp.sheet?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
+  <div class="grid">${FIELDS.map(([k,t])=>`<label>${t}<select data-map="${k}">${colOpts(k)}</select></label>`).join('')}
+  <label>Строка заголовков<input id="xh" inputmode="numeric" value="${imp.h+1}"></label></div>
+  <div class="grid" style="margin-top:12px"><label>Бренд, если нет в файле<input id="xbrand" value="${esc(imp.defBrand)}" placeholder="Например, Triangle"></label>
+  <label>Сезон, если нет в файле<select id="xseason">${SEASONS.map(s=>`<option${s===imp.season?' selected':''}>${s}</option>`).join('')}</select></label>
+  <label>Категория новых позиций<select id="xcat">${CATS.map(s=>`<option${s===imp.cat?' selected':''}>${s}</option>`).join('')}</select></label></div>
+  <div class="grid" style="margin-top:12px"><label>Дата прихода<input type="date" id="xdate" value="${esc(imp.date)}"></label><label>Номер документа<input id="xno" value="${esc(imp.no)}"></label><label style="grid-column:span 2">Поставщик (завод)<input id="xparty" value="${esc(imp.party)}" placeholder="Название завода"></label></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)"><input type="checkbox" id="xonly" style="width:20px;min-height:20px"${imp.onlyCat?' checked':''}> Только добавить шины в каталог, без прихода</label></div>
+  ${need?'<div class="msg bad" style="margin-top:14px">Выберите столбец с количеством.</div>':''}
+  <div class="total" style="margin:18px 0 12px"><div>Строк: <b>${fmt(out.length)}</b>${imp.onlyCat?'':` · ${fmt(pcs)} шт · <strong>${money(sum)}</strong>`} · новых позиций в каталоге: <b>${fmt(fresh.size)}</b>${skip.length?` · пропущено строк без количества: ${skip.length}`:''}</div>
+  <div style="display:flex;gap:8px"><button class="ghost" id="xcancel">Другой файл</button><button id="xsave"${!out.length||need||!canWrite?' disabled':''}>${imp.onlyCat?'Добавить в каталог':'Провести приход'}</button></div></div>
+  ${out.length?`<div class="scroll"><table><thead><tr><th>Бренд</th><th>Модель</th><th>Размер</th><th>Сезон</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Сумма</th><th>В каталоге</th></tr></thead><tbody>
+  ${out.slice(0,300).map(l=>`<tr><td>${esc(l.brand)}</td><td>${esc(l.model)}</td><td>${esc(l.size)}</td><td>${esc(l.season)}</td><td class="n">${fmt(l.qty)}</td><td class="n">${l.price?money(l.price):''}</td><td class="n">${money(l.qty*l.price)}</td><td>${l.pid?'<span class="chip ok">есть</span>':'<span class="chip">новая</span>'}</td></tr>`).join('')}</tbody></table></div>${out.length>300?`<p class="note">Показаны первые 300 строк из ${fmt(out.length)}; проведены будут все.</p>`:''}`:'<div class="empty">Строк с шинами не найдено. Проверьте столбцы и строку заголовков.</div>'}</section>`;
+}
+function impInput(t){if(!imp||!imp.rows)return false;const m={xbrand:'defBrand',xdate:'date',xno:'no',xparty:'party'}[t.id];if(m){imp[m]=t.value;return true}return false}
+function impChange(t){
+  if(t.id==='xfile'&&t.files[0])return readFile(t.files[0]);
+  if(!imp||!imp.rows)return;
+  if(t.dataset.map)imp.map[t.dataset.map]=+t.value;
+  else if(t.id==='xsheet'){imp.sheet=t.value;pickSheet()}
+  else if(t.id==='xh'){const h=Math.round(num(t.value))-1;if(h>=0&&h<imp.rows.length){imp.h=h;const keep=imp.map;pickSheetHeader(keep)}}
+  else if(t.id==='xseason')imp.season=t.value;else if(t.id==='xcat')imp.cat=t.value;else if(t.id==='xonly')imp.onlyCat=t.checked;
+  else if(t.id==='xbrand'){imp.defBrand=t.value}
+  else return;
+  render();
+}
+function pickSheetHeader(){const hdr=imp.rows[imp.h]||[],used=new Set();for(const [k] of FIELDS){const j=hdr.findIndex((c,j)=>!used.has(j)&&typeof c==='string'&&GUESS[k].test(c));imp.map[k]=j;if(j>=0)used.add(j)}}
+async function impClick(t){
+  if(t.id==='xcancel'){imp=null;render()}
+  else if(t.id==='xtpl'){try{await loadXLSX();const ws=XLSX.utils.aoa_to_sheet([['Бренд','Модель','Размер','Сезон','Количество','Цена закупа','Артикул'],['Michelin','X Multi D','315/80 R22.5','Всесезон',20,185000,''],['Triangle','TR685','315/80 R22.5','Всесезон',40,98000,''],['Bridgestone','Blizzak','205/55 R16','Зима',16,38000,'']]);ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:10},{wch:11},{wch:12},{wch:10}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Приход');const dl=await claude.use('downloads');dl&&dl.save({filename:'obrazec-prihoda.xlsx',data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){}}
+  else if(t.id==='xsave'){
+    const {out}=impLines();if(!out.length)return;if(!db||!db.bulk){$('#dmsg').innerHTML='<div class="msg bad">Нет связи с базой.</div>';return}
+    const created=new Map(),products=[];
+    for(const l of out)if(!l.pid){if(!created.has(l.key)){const id=newId()+products.length;created.set(l.key,id);products.push({id,brand:l.brand,model:l.model,size:l.size,season:l.season,cat:imp.cat,sku:l.sku,min:0,price:0,created:new Date().toISOString()})}l.pid=created.get(l.key)}
+    const docs=imp.onlyCat?[]:[{id:newId(),kind:'in',date:imp.date||today(),no:imp.no.trim(),party:imp.party.trim(),note:'Загружено из файла '+imp.file,lines:out.map(l=>({pid:l.pid,qty:l.qty,price:l.price})),created:new Date().toISOString()}];
+    t.disabled=true;t.textContent='Сохраняю…';
+    try{await db.bulk({products,docs});const pcs=out.reduce((s,l)=>s+l.qty,0);
+      ui.flash=imp.onlyCat?`В каталог добавлено позиций: ${products.length}.`:`Приход ${imp.no} проведён: ${fmt(pcs)} шт, новых позиций в каталоге: ${products.length}.`;imp=null;render()}
+    catch(e){t.disabled=false;t.textContent='Повторить';$('#dmsg').innerHTML=`<div class="msg bad">Не удалось сохранить: ${esc(e.message||e.code)}</div>`}
+  }
+}
+
+/* ---------- инструкция ---------- */
+function vHelp(){return `<section style="max-width:760px"><h2>Как пользоваться складом</h2><p class="lead">Программа считает остатки сама: приход прибавляет, расход и списание вычитают. Удалили ошибочный документ, и остатки пересчитаются.</p>
+<h3>1. Первый запуск: внесите то, что уже лежит на складе</h3><p>Проще всего загрузить таблицу Excel на вкладке <a href="#import">Приход из Excel</a>, где в столбцах указаны бренд, модель, размер, количество и цена закупа. Начальные остатки оформляются как обычный приход с поставщиком «Начальный остаток».</p>
+<h3>2. Пришла машина с завода: приход из Excel</h3><ol><li>Откройте <a href="#import">Приход из Excel</a> и выберите файл от завода.</li><li>Проверьте, правильно ли найдены столбцы. Если нет, выберите нужный столбец в списке.</li><li>Если бренда в файле нет, впишите его в поле «Бренд, если нет в файле».</li><li>Укажите дату, номер и завод. Посмотрите таблицу: «новая» значит, что такой шины ещё нет в каталоге, она добавится сама.</li><li>Нажмите «Провести приход».</li></ol><p>Образец таблицы можно скачать на той же вкладке.</p>
+<h3>3. Приход вручную</h3><p>На вкладке <a href="#in">Приход</a> выберите шину, укажите количество и цену закупа. Для нескольких моделей нажмите «Добавить строку». Затем «Провести приход».</p>
+<h3>4. Продажа: расход</h3><p>На вкладке <a href="#out">Расход</a> выберите шину и количество; цена продажи подставится из каталога. Продать больше, чем есть на складе, программа не даст.</p>
+<h3>5. Брак и недостача: списание</h3><p>На вкладке <a href="#wo">Списание</a> укажите шину, количество и причину.</p>
+<h3>6. Остатки</h3><p>Вкладка <a href="#stock">Остатки</a> показывает, что есть сейчас. «Заканчивается» появляется, когда остаток дошёл до минимума из каталога. Нажмите на строку, чтобы увидеть всю историю шины.</p>
+<h3>7. Ошибка в документе</h3><p>Откройте <a href="#journal">Журнал</a>, удалите неверный документ и проведите его заново.</p>
+<h3>8. Отчёт за месяц</h3><p>Вкладка <a href="#report">Отчёт</a>: сколько было на начало, сколько пришло, продано, списано и осталось, плюс выручка и прибыль. Кнопка «Скачать в Excel» сохраняет таблицу.</p>
+<h3>9. Каталог</h3><p>В <a href="#catalog">Каталоге шин</a> задайте цену продажи и минимальный остаток для каждой модели. Там же можно исправить название или размер.</p>
+<h3>Доступ</h3><p>Сайт открывается по ссылке у всех, но работать можно только с паролем склада. Пароль вводится один раз на каждом устройстве. Данные общие: что провёл один сотрудник, видят все.</p></section>`}
 /* ---------- отрисовка и события ---------- */
-const view=()=>{const h=location.hash.slice(1);return ['stock','in','out','wo','journal','report','catalog'].includes(h)?h:'stock'};
+const view=()=>{const h=location.hash.slice(1);return ['stock','in','out','wo','journal','report','catalog','import','help'].includes(h)?h:'stock'};
 function render(){
   const st=calc(),v=view();kpis(st);
   for(const a of document.querySelectorAll('nav a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v);
   const fc=document.activeElement?.id,pos=document.activeElement?.selectionStart;
-  $('#main').innerHTML=v==='stock'?vStock(st):KIND[v]?vDoc(v,st):v==='journal'?vJournal():v==='report'?vReport():vCatalog(st);
+  $('#main').innerHTML=v==='stock'?vStock(st):KIND[v]?vDoc(v,st):v==='journal'?vJournal():v==='report'?vReport():v==='import'?vImport():v==='help'?vHelp():vCatalog(st);
   if(fc&&document.getElementById(fc)&&fc==='q'){const el=$('#q');el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}
 }
 const main=$('#main');
+function keepForm(t){if(t.form&&t.form.id==='pform'&&t.name){if(!ui.pf)ui.pf={...(editId?S.products.get(editId):{})};ui.pf[t.name]=t.value;return true}return false}
 main.addEventListener('input',e=>{const t=e.target,v=view();
+  if(keepForm(t))return;
+  if(v==='import'&&impInput(t))return;
   if(t.id==='q'){ui.q=t.value;render();return}
   if(KIND[v]){const d=draft[v];
     if(t.id==='d_date')d.date=t.value;else if(t.id==='d_no')d.no=t.value;else if(t.id==='d_party')d.party=t.value;else if(t.id==='d_note')d.note=t.value;
@@ -330,6 +447,8 @@ main.addEventListener('input',e=>{const t=e.target,v=view();
       refreshDoc(v)}
   }});
 main.addEventListener('change',e=>{const t=e.target,v=view();
+  if(keepForm(t))return;
+  if(v==='import'){impChange(t);return}
   if(KIND[v]&&t.dataset.k==='pid'){const d=draft[v],i=+t.closest('.line').dataset.i;d.lines[i].pid=t.value;d.lines[i].price=defPrice(v,t.value,calc());t.closest('.line').querySelector('[data-k=price]').value=d.lines[i].price;refreshDoc(v)}
   if(t.id==='jf'||t.id==='rf'){ui.from=t.value;render()}if(t.id==='jt'||t.id==='rt'){ui.to=t.value;render()}});
 main.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;const v=view();
@@ -339,8 +458,9 @@ main.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if
   else if(t.dataset.del!=null){draft[v].lines.splice(+t.dataset.del,1);if(!draft[v].lines.length)draft[v].lines.push({pid:'',qty:'',price:''});render()}
   else if(t.id==='clr'){draft[v]=null;render()}
   else if(t.id==='save')saveDoc(v);
-  else if(t.dataset.edit){editId=t.dataset.edit;render();scrollTo({top:0})}
-  else if(t.id==='cancelEdit'){editId=null;render()}
+  else if(t.dataset.edit){editId=t.dataset.edit;ui.pf=null;render();scrollTo({top:0})}
+  else if(t.id==='cancelEdit'){editId=null;ui.pf=null;render()}
+  else if(v==='import')impClick(t);
   else if(t.dataset.deldoc){const d=S.docs.find(x=>x.id===t.dataset.deldoc);ask(`Удалить ${KIND[d.kind].t.toLowerCase()} ${d.no} от ${ruDate(d.date)}? Остатки пересчитаются.`,()=>db.doc('docs/'+d.id).delete().catch(()=>{}))}
   else if(t.id==='csvStock'){const st=calc();csv('ostatki-'+today()+'.csv',[['Бренд','Модель','Размер','Сезон','Категория','Артикул','Остаток, шт','Мин.','Ср. закуп, ₸','Цена продажи, ₸','Сумма по закупке, ₸'],...[...S.products].map(([id,p])=>{const r=st.get(id);return[p.brand,p.model,p.size,p.season,p.cat,p.sku,r.stock,p.min||'',Math.round(r.avg),p.price||'',Math.round(Math.max(r.stock,0)*r.avg)]})])}
   else if(t.id==='csvRep'){const {f,t:to,rows}=report();csv(`vedomost-${f}-${to}.csv`,[['Бренд','Модель','Размер','Нач. остаток','Приход','Сумма прихода, ₸','Расход','Продажи, ₸','Списано','Кон. остаток','Прибыль, ₸'],...rows.map(r=>[r.p?.brand,r.p?.model,r.p?.size,r.open,r.inQ,Math.round(r.inS),r.outQ,Math.round(r.outS),r.woQ,r.close,Math.round(r.outS-r.cost)])])}
@@ -352,7 +472,7 @@ main.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.preve
   const dup=[...S.products].find(([id,p])=>id!==editId&&p.brand.toLowerCase()===o.brand.toLowerCase()&&(p.model||'').toLowerCase()===o.model.toLowerCase()&&p.size.replace(/\s/g,'')===o.size.replace(/\s/g,''));
   if(dup){$('#cmsg').innerHTML='<div class="msg bad">Такая шина уже есть в каталоге.</div>';return}
   try{if(editId)await db.doc('products/'+editId).set({...S.products.get(editId),...o});else await db.collection('products').doc().set({...o,created:new Date().toISOString()});
-    const was=editId;editId=null;ui.flash=`${was?'Изменения сохранены':'Добавлено'}: ${o.brand} ${o.model} ${o.size}`;render();
+    const was=editId;editId=null;ui.pf=null;ui.flash=`${was?'Изменения сохранены':'Добавлено'}: ${o.brand} ${o.model} ${o.size}`;render();
   }catch(err){$('#cmsg').innerHTML=`<div class="msg bad">Не удалось сохранить: ${esc(err.message||err.code)}</div>`}
 });
 addEventListener('hashchange',()=>{ui.flash='';render();scrollTo({top:0})});
@@ -373,7 +493,7 @@ render();
   db.collection('docs').onSnapshot(s=>{S.docs=s.docs.map(d=>({id:d.id,...d.data()})).filter(d=>KIND[d.kind]&&Array.isArray(d.lines)).map(d=>({...d,lines:d.lines.filter(l=>l&&typeof l.pid==='string').map(l=>({pid:l.pid,qty:num(l.qty),price:num(l.price)}))}));if(!s.metadata.fromCache&&!seenD){seenD=true;done(s)}keepRender()},fail);
 })();
 let pending=false;
-function keepRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&a.matches('input,textarea')&&a.id!=='q'){pending=true;return}render()}
+function keepRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&a.matches('input,textarea,select')&&a.id!=='q'){pending=true;return}render()}
 main.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!main.contains(document.activeElement)){pending=false;render()}},0));
 }
 </script>
