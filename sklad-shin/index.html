@@ -53,7 +53,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 .card{background:var(--panel);border-radius:12px;padding:18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 .lines{display:grid;gap:8px;margin:14px 0}
-.line{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 120px 44px;gap:8px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}.line .find{grid-column:1/-1}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 120px 44px;gap:8px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}.line .find{grid-column:1/-1}.findrow{grid-column:1/-1;display:flex;gap:8px;align-items:end}.findrow .find{flex:1}.cam{display:inline-flex;align-items:center;gap:6px;padding:0 12px}.chosen{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;background:var(--bg);border-left:4px solid var(--ok);border-radius:8px;padding:10px 12px}.chosen .hint{flex:1 1 220px}.linkb{background:none;border:0;color:var(--pri);padding:0 4px;min-height:36px}.res{grid-column:1/-1;display:grid;gap:6px}.res:empty{display:none}.pickb{display:grid;gap:2px;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:500;padding:9px 12px;line-height:1.3}.pickb small{color:var(--mute);font-weight:400;font-size:13px}.pickb.best{border:2px solid var(--pri)}.scan{font-size:14px;color:var(--mute)}.scan.bad{color:var(--red)}
 .line .sum{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;white-space:nowrap}
 .line .hint{grid-column:1/-1;font-size:15px;white-space:pre-line;margin:0}.line .hint:empty{display:none}.line .hint{color:var(--ink);font-weight:500}.line .hint.bad{color:var(--red)}
 .hint.bad{color:var(--red)}.hint{color:var(--mute)}
@@ -68,9 +68,9 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 .note{font-size:13px;color:var(--mute);margin-top:14px}
 [hidden]{display:none!important}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0;padding-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--line)}
-.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.line>label.find,.line>label.pick{grid-column:1/-1}.line .sum{grid-column:1/3;justify-content:flex-start}}
+.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.line>label.find{grid-column:1/-1}.line .sum{grid-column:1/3;justify-content:flex-start}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tfoot tr{border-top:2px solid var(--ink)}}
-@media(prefers-reduced-motion:no-preference){main>section{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <div class="tread" aria-hidden="true"></div>
@@ -83,6 +83,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 <main id="main"></main>
 </div>
 <div id="modal"></div>
+<input type="file" id="camfile" accept="image/*" capture="environment" hidden>
 <script>
 /* Хранилище для Netlify: те же вызовы, что у облака Claude, но через /api и Netlify Blobs */
 {
@@ -216,6 +217,31 @@ function optsHtml(kind,find,pid,st){
   const more=list.length>200?list.length-200:0;list=list.slice(0,200);
   return `<option value="">${list.length?(q?'Найдено: '+(list.length+more)+'. Выберите…':'Выберите шину…'):'Ничего не найдено'}</option>`+list.map(([id,p])=>`<option value="${esc(id)}"${id===pid?' selected':''}>${esc(p.size)} · ${esc(label(p))}${p.sku?' · '+esc(p.sku):''} (ост. ${fmt(st.get(id).stock)})</option>`).join('')+(more?`<option disabled>…ещё ${more}, уточните поиск</option>`:'');
 }
+const digits=x=>String(x||'').replace(/\D/g,'');
+function findTires(kind,q,st){
+  const fq=flat(q),dq=digits(q),onlyDig=/^[\d\s\/rR.,-]+$/.test(q.trim())&&dq.length>=3;
+  if(!fq)return[];
+  const out=[];
+  for(const [id,p] of S.products){if(kind!=='in'&&!(st.get(id)?.stock>0))continue;
+    const sk=flat(p.sku);let sc=0;
+    if(sk&&sk===fq)sc=100;else if(sk&&sk.startsWith(fq))sc=50;
+    else if(onlyDig&&digits(p.size).startsWith(dq))sc=30;
+    else{const hay=flat([p.size,p.brand,p.model,p.sku,p.season].join(' ')),hay2=flat(p.size+p.brand+p.model);
+      const words=String(q).toLowerCase().split(/\s+/).map(flat).filter(Boolean);
+      if(hay2.includes(fq)||hay.includes(fq)||words.every(w=>/^\d{4,}$/.test(w)?digits(p.size).startsWith(w):hay.includes(w)))sc=10}
+    if(sc)out.push([sc,id,p])}
+  return out.sort((a,b)=>b[0]-a[0]||(a[2].size||'').localeCompare(b[2].size||'')||label(a[2]).localeCompare(label(b[2]))).map(x=>x[1]);
+}
+function pickBtn(id,st,best){const p=S.products.get(id);return `<button type="button" class="pickb${best?' best':''}" data-pick="${esc(id)}"><b>${esc(p.size)}</b> ${esc(label(p))}<small>${p.sku?esc(p.sku)+' · ':''}${esc(p.season||'')} · на складе ${fmt(st.get(id).stock)} шт</small></button>`}
+function resHtml(kind,l,st){
+  if(l.scan)return `<div class="scan">${esc(l.scan)}</div>`;
+  const note=l.note?`<div class="scan${l.noteBad?' bad':''}">${esc(l.note)}</div>`:'';
+  const ids=l.cands||findTires(kind,l.find||'',st);
+  if(!l.cands&&!(l.find||'').trim())return note;
+  if(!ids.length)return note+`<div class="scan bad">${kind==='in'?'Ничего не найдено.':'Ничего не найдено среди шин в наличии.'} Проверьте артикул или размер.</div>`;
+  const more=ids.length>8?ids.length-8:0;
+  return note+ids.slice(0,8).map((id,j)=>pickBtn(id,st,l.cands&&j===0)).join('')+(more?`<div class="scan">Ещё ${more}. Уточните: допишите бренд или модель, например «235/55R19 yoko».</div>`:'');
+}
 function vDoc(kind,st){
   const K=KIND[kind];const d=draft[kind]||(draft[kind]=newDraft(kind,st));
   if(!S.products.size)return `<section><h2>${K.t}</h2><div class="empty">Сначала добавьте шины в <a href="#catalog">каталог</a>.</div></section>`;
@@ -223,7 +249,8 @@ function vDoc(kind,st){
   const need=new Map();for(const l of d.lines)if(l.pid)need.set(l.pid,(need.get(l.pid)||0)+num(l.qty));
   let total=0;
   const lines=d.lines.map((l,i)=>{const s=num(l.qty)*num(l.price);total+=s;const h=hintFor(kind,d,l,st);const hint=`<div class="hint${h.bad?' bad':''}">${h.t}</div>`;
-    return `<div class="line" data-i="${i}"><label class="find">Артикул<input data-k="find" value="${esc(l.find||'')}" placeholder="Например: R8185" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>${hint}<label class="pick">или выберите шину из списка (можно искать по размеру в поле выше)<select data-k="pid">${optsHtml(kind,l.find,l.pid,st)}</select></label>
+    return `<div class="line" data-i="${i}"><div class="findrow"><label class="find">Артикул или размер<input data-k="find" value="${esc(l.find||'')}" placeholder="R8185 или 235/55R19" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search"></label><button type="button" class="ghost cam" data-cam="${i}" aria-label="Найти по фото этикетки"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Фото</span></button></div>
+    <div class="chosen"${l.pid?'':' hidden'}>${hint}<button type="button" class="linkb" data-unpick="${i}">Другая шина</button></div><div class="res"${l.pid?' hidden':''}>${l.pid?'':resHtml(kind,l,st)}</div>
     <label>Кол-во, шт<input data-k="qty" inputmode="numeric" value="${esc(l.qty)}"></label><label>${kind==='in'?'Цена закупа':kind==='out'?'Цена продажи':'Оценка, ₸'}<input data-k="price" inputmode="decimal" value="${esc(l.price)}"></label>
     <div class="sum">${money(s)}</div><button class="x" data-del="${i}" aria-label="Убрать строку">×</button></div>`}).join('');
   return `<section><h2>${K.t} шин</h2><p class="lead">${kind==='in'?'Поступление от поставщика: остаток увеличится.':kind==='out'?'Продажа или отгрузка клиенту: остаток уменьшится. Больше, чем есть на складе, провести нельзя.':'Брак, порезы, недостача при инвентаризации: остаток уменьшится.'}</p>
@@ -245,6 +272,49 @@ async function saveDoc(kind){
   try{await db.collection('docs').doc().set({kind,date:d.date,no:d.no.trim()||nextNo(kind),party:d.party.trim(),note:d.note.trim(),lines,created:new Date().toISOString()});
     draft[kind]=null;const st2=calc();ui.flash=`${KIND[kind].t} проведён. `+lines.map(l=>{const p=S.products.get(l.pid);return `${p?.sku||''} ${label(p)} ${p?.size||''}: ${kind==='in'?'+':'−'}${l.qty} шт, на складе теперь ${fmt(st2.get(l.pid)?.stock??0)} шт.`}).join(' ');render();focusFind();
   }catch(e){bad(e.code==='quota_exceeded'?'База заполнена: удалите старые документы или сделайте архив.':'Не удалось сохранить: '+(e.message||e.code));$('#save').disabled=false}
+}
+
+function choose(kind,i,id,focusQty){const d=draft[kind],l=d.lines[i],st=calc(),p=S.products.get(id);if(!p)return;
+  l.pid=id;l.find=p.sku||l.find;l.cands=null;l.note='';l.scan='';if(!num(l.price))l.price=defPrice(kind,id,st);if(!l.qty)l.qty='1';
+  render();const q=document.querySelectorAll('#lines [data-k=qty]')[i];if(q&&focusQty!==false){q.focus();q.select()}}
+
+/* ---------- поиск по фото этикетки (фото не сохраняется) ---------- */
+let camLine=0,ocrWorker=null;
+const loadScript=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no(new Error('Не удалось загрузить модуль распознавания. Проверьте интернет.'));document.head.append(sc)});
+async function readBarcode(img){
+  try{if('BarcodeDetector' in window){const r=await new BarcodeDetector().detect(img);if(r[0])return r[0].rawValue}}catch(e){}
+  try{await loadScript('/ocr/zxing.min.js');const r=new ZXing.BrowserMultiFormatReader();return (await r.decodeFromImageElement(img)).getText()}catch(e){return ''}
+}
+function canvasFor(img,rot,bin){const sc=Math.min(2,2000/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.round(img.naturalWidth*sc),H=Math.round(img.naturalHeight*sc);
+  const c=document.createElement('canvas'),sw=rot%180?H:W,sh=rot%180?W:H;c.width=sw;c.height=sh;const x=c.getContext('2d');
+  x.translate(sw/2,sh/2);x.rotate(rot*Math.PI/180);x.drawImage(img,-W/2,-H/2,W,H);
+  if(bin){const d=x.getImageData(0,0,sw,sh),a=d.data;for(let k=0;k<a.length;k+=4){const g=.3*a[k]+.59*a[k+1]+.11*a[k+2],q=g>140?255:0;a[k]=a[k+1]=a[k+2]=q}x.putImageData(d,0,0)}
+  return c}
+function sizeIn(text){const t=String(text).toUpperCase().replace(/[|]/g,'/');const m=t.match(SIZE_RE);return m?normSize(m[0]):''}
+function scoreTire(p,tf){let sc=0;for(const w of [p.brand,...String(p.model||'').split(/\s+/)]){const f=flat(w);if(f.length<3)continue;if(tf.includes(f))sc+=2;else if(f.length>=5&&tf.includes(f.slice(0,4)))sc+=1}return sc}
+async function scanLabel(file){
+  const kind=view();if(!KIND[kind])return;const i=camLine,d=draft[kind],l=d.lines[i];if(!l)return;
+  const say=t=>{l.scan=t;const r=document.querySelectorAll('#lines .res')[i];if(r){r.hidden=false;r.innerHTML=resHtml(kind,l,calc())}};
+  l.pid='';l.cands=null;l.note='';render();say('Читаю этикетку…');
+  const url=URL.createObjectURL(file);const img=new Image();
+  try{img.src=url;await img.decode();
+    const code=await readBarcode(img);
+    if(code){const hit=[...S.products].find(([id,p])=>p.sku&&flat(p.sku)===flat(code));if(hit){l.scan='';choose(kind,i,hit[0]);return}}
+    say('Распознаю текст на этикетке… Первый раз загрузка занимает до минуты.');
+    await loadScript('/ocr/tesseract.min.js');
+    if(!ocrWorker){ocrWorker=await Tesseract.createWorker('eng',1,{workerPath:'/ocr/worker.min.js',corePath:'/ocr/',langPath:'/ocr/',gzip:true});await ocrWorker.setParameters({tessedit_pageseg_mode:'11'})}
+    const tries=[[0,1],[90,1],[270,1],[180,1],[0,0],[90,0],[270,0]];let size='',text='';
+    for(let k=0;k<tries.length&&!size;k++){say(`Распознаю текст на этикетке… ${k+1} из ${tries.length}`);const r=await ocrWorker.recognize(canvasFor(img,...tries[k]));text=r.data.text;size=sizeIn(text)}
+    l.scan='';
+    if(!size){l.note='Не получилось прочитать размер. Сфотографируйте этикетку ближе, ровно и без бликов, или введите артикул или размер вручную.';l.noteBad=true;render();return}
+    const st=calc(),tf=flat(text);
+    const ids=[...S.products].filter(([id,p])=>normSize(p.size)===size&&(kind==='in'||st.get(id).stock>0)).map(([id,p])=>[scoreTire(p,tf),id]).sort((a,b)=>b[0]-a[0]);
+    l.find=size;
+    if(!ids.length){l.note=`С этикетки прочитан размер ${size}, но такой шины ${kind==='in'?'нет в каталоге':'нет в наличии'}.`;l.noteBad=true;render();return}
+    if(ids.length===1||(ids[0][0]>=2&&ids[0][0]>ids[1][0])){choose(kind,i,ids[0][1]);return}
+    l.cands=ids.map(x=>x[1]);l.note=`С этикетки прочитан размер ${size}. Выберите шину:`;l.noteBad=false;render();
+  }catch(e){l.scan='';l.note='Не получилось обработать фото: '+(e.message||e);l.noteBad=true;render()}
+  finally{URL.revokeObjectURL(url);img.src=''}
 }
 
 /* ---------- журнал ---------- */
@@ -443,7 +513,7 @@ function vHelp(){return `<section style="max-width:760px"><h2>Как польз�
 <h3>1. Первый запуск: внесите то, что уже лежит на складе</h3><p>Проще всего загрузить таблицу Excel на вкладке <a href="#import">Приход из Excel</a>, где в столбцах указаны бренд, модель, размер, количество и цена закупа. Начальные остатки оформляются как обычный приход с поставщиком «Начальный остаток».</p>
 <h3>2. Пришла машина с завода: приход из Excel</h3><ol><li>Откройте <a href="#import">Приход из Excel</a> и выберите файл от завода.</li><li>Проверьте, правильно ли найдены столбцы. Если нет, выберите нужный столбец в списке.</li><li>Если бренда в файле нет, впишите его в поле «Бренд, если нет в файле».</li><li>Укажите дату, номер и завод. Посмотрите таблицу: «новая» значит, что такой шины ещё нет в каталоге, она добавится сама.</li><li>Нажмите «Провести приход».</li></ol><p>Образец таблицы можно скачать на той же вкладке.</p>
 <h3>3. Приход вручную</h3><p>На вкладке <a href="#in">Приход</a> выберите шину, укажите количество и цену закупа. Для нескольких моделей нажмите «Добавить строку». Затем «Провести приход».</p>
-<h3>4. Продажа: расход</h3><p>Два способа:</p><ol><li><b>Из остатков.</b> На вкладке <a href="#stock">Остатки</a> найдите шину поиском, нажмите на строку и в карточке нажмите «Продать». Откроется расход с этой шиной.</li><li><b>Сразу в расходе.</b> На вкладке <a href="#out">Расход</a> в поле «Найти шину» введите артикул или размер (например, R2794 или 205/55R16) и выберите шину из найденных.</li></ol><p>Укажите количество и цену продажи (если цена задана в каталоге, она подставится сама) и нажмите «Провести расход». Несколько шин в одной продаже: «Добавить строку». Остаток уменьшится сразу. Продать больше, чем есть на складе, программа не даст. В списке показываются только шины, которые есть в наличии.</p>
+<h3>4. Продажа: расход</h3><p>Два способа:</p><ol><li><b>Из остатков.</b> На вкладке <a href="#stock">Остатки</a> найдите шину поиском, нажмите на строку и в карточке нажмите «Продать». Откроется расход с этой шиной.</li><li><b>По артикулу.</b> На вкладке <a href="#out">Расход</a> введите артикул, например R8185: шина найдётся сама и покажет остаток.</li><li><b>По размеру.</b> Введите размер, например 235/55R19 или 2355519. Ниже появятся шины этого размера, нажмите на нужную. Чтобы сузить, допишите бренд: «235/55R19 yoko».</li><li><b>По фото этикетки.</b> Нажмите «Фото» и снимите наклейку на шине. Сайт прочитает размер, бренд и модель и найдёт шину. Фото никуда не сохраняется и не загружается: оно обрабатывается прямо в телефоне и сразу удаляется. Первый раз распознавание загружается до минуты, потом работает быстрее.</li></ol><p>Укажите количество и цену продажи (если цена задана в каталоге, она подставится сама) и нажмите «Провести расход». Несколько шин в одной продаже: «Добавить строку». Остаток уменьшится сразу. Продать больше, чем есть на складе, программа не даст. В списке показываются только шины, которые есть в наличии.</p>
 <h3>5. Брак и недостача: списание</h3><p>На вкладке <a href="#wo">Списание</a> укажите шину, количество и причину.</p>
 <h3>6. Остатки</h3><p>Вкладка <a href="#stock">Остатки</a> показывает, что есть сейчас. «Заканчивается» появляется, когда остаток дошёл до минимума из каталога. Нажмите на строку, чтобы увидеть всю историю шины.</p>
 <h3>7. Ошибка в документе</h3><p>Откройте <a href="#journal">Журнал</a>, удалите неверный документ и проведите его заново.</p>
@@ -467,14 +537,11 @@ main.addEventListener('input',e=>{const t=e.target,v=view();
   if(t.id==='q'){ui.q=t.value;render();return}
   if(KIND[v]){const d=draft[v];
     if(t.id==='d_date')d.date=t.value;else if(t.id==='d_no')d.no=t.value;else if(t.id==='d_party')d.party=t.value;else if(t.id==='d_note')d.note=t.value;
-    else if(t.dataset.k==='find'){const line=t.closest('.line'),i=+line.dataset.i,l=d.lines[i],st=calc();l.find=t.value;
-      const fq=flat(l.find);const exact=fq?[...S.products].find(([id,p])=>p.sku&&flat(p.sku)===fq):null;
-      if(exact){l.pid=exact[0]}else if(l.pid&&fq&&!flat(S.products.get(l.pid)?.sku).startsWith(fq)&&!flat([S.products.get(l.pid)?.size,S.products.get(l.pid)?.brand].join('')).includes(fq))l.pid='';
-      const sel=line.querySelector('select');sel.innerHTML=optsHtml(v,l.find,l.pid,st);
-      const real=[...sel.options].filter(o=>o.value);
-      if(exact){sel.value=l.pid;l.price=l.price||defPrice(v,l.pid,st);line.querySelector('[data-k=price]').value=l.price;if(!l.qty){l.qty='1';line.querySelector('[data-k=qty]').value='1'}}
-      else if(real.length===1&&l.pid!==real[0].value){l.pid=real[0].value;sel.value=l.pid;l.price=defPrice(v,l.pid,st);line.querySelector('[data-k=price]').value=l.price;if(!l.qty){l.qty='1';line.querySelector('[data-k=qty]').value='1'}}
-      refreshDoc(v)}
+    else if(t.dataset.k==='find'){const line=t.closest('.line'),i=+line.dataset.i,l=d.lines[i],st=calc();l.find=t.value;l.cands=null;l.note='';
+      const fq=flat(l.find);const exact=fq?[...S.products].find(([id,p])=>p.sku&&flat(p.sku)===fq&&(v==='in'||st.get(id).stock>0)):null;
+      if(exact){choose(v,i,exact[0],false);return}
+      if(l.pid){l.pid='';line.querySelector('.chosen').hidden=true;line.querySelector('.res').hidden=false}
+      line.querySelector('.res').innerHTML=resHtml(v,l,st);refreshDoc(v)}
     else if(t.dataset.k&&t.dataset.k!=='pid'){const i=+t.closest('.line').dataset.i;d.lines[i][t.dataset.k]=t.value;
       refreshDoc(v)}
   }});
@@ -486,6 +553,9 @@ main.addEventListener('change',e=>{const t=e.target,v=view();
 main.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;const v=view();
   if(t.dataset.f){ui.filter=t.dataset.f;render()}
   else if(t.dataset.p)openCard(t.dataset.p);
+  else if(t.dataset.pick&&KIND[v]){choose(v,+t.closest('.line').dataset.i,t.dataset.pick,true)}
+  else if(t.dataset.unpick!=null&&KIND[v]){const i=+t.dataset.unpick,l=draft[v].lines[i];l.pid='';l.cands=null;l.note='';render();const f=document.querySelectorAll('[data-k=find]')[i];if(f){f.focus();f.select()}}
+  else if(t.dataset.cam!=null&&KIND[v]){camLine=+t.dataset.cam;const f=$('#camfile');f.value='';f.click()}
   else if(t.id==='addLine'){draft[v].lines.push({pid:'',qty:'',price:''});render()}
   else if(t.dataset.del!=null){draft[v].lines.splice(+t.dataset.del,1);if(!draft[v].lines.length)draft[v].lines.push({pid:'',qty:'',price:''});render()}
   else if(t.id==='clr'){draft[v]=null;render()}
@@ -507,6 +577,7 @@ main.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.preve
     const was=editId;editId=null;ui.pf=null;ui.flash=`${was?'Изменения сохранены':'Добавлено'}: ${o.brand} ${o.model} ${o.size}`;render();
   }catch(err){$('#cmsg').innerHTML=`<div class="msg bad">Не удалось сохранить: ${esc(err.message||err.code)}</div>`}
 });
+$('#camfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)scanLabel(f)});
 addEventListener('hashchange',()=>{ui.flash='';render();scrollTo({top:0});focusFind()});
 function focusFind(){const v=view();if(KIND[v]){const f=[...document.querySelectorAll('[data-k=find]')].find(x=>!x.value);if(f&&!draft[v].lines.some(l=>l.pid))setTimeout(()=>f.focus(),60)}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').innerHTML=''});
