@@ -318,7 +318,8 @@ async function csv(name,rows){
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const nextNo=kind=>KIND[kind].p+'-'+String(S.docs.filter(d=>d.kind===kind).length+1).padStart(4,'0');
 const FIELDS=[['brand','Бренд'],['model','Модель / наименование'],['size','Размер'],['qty','Количество, шт'],['price','Цена закупа за 1 шт'],['season','Сезон'],['sku','Артикул']];
-const GUESS={brand:/бренд|марка|производ|brand|manufact/i,model:/модел|наимен|номенкл|товар|model|name|описан/i,size:/размер|типораз|size/i,qty:/кол|qty|quant|шт/i,price:/цена|price/i,season:/сезон|season/i,sku:/артик|код|sku|article/i};
+const GUESS={brand:[/бренд|марка|производ|brand|manufact/i],model:[/модел|наимен|номенкл|товар|model|name|описан/i],size:[/размер|типораз|size/i],qty:[/остат|наличи|stock/i,/кол|qty|quant|шт/i],price:[/тенге|тг\b|kzt|₸/i,/цена|price/i],season:[/сезон|season/i],sku:[/артик|код|sku|article/i]};
+const isH=(c,k)=>typeof c==='string'&&GUESS[k].some(re=>re.test(c));
 const SIZE_RE=/\d{3}\s?\/\s?\d{2}\s?Z?R\s?\d{2}(?:[.,]\d)?C?|\d{2}(?:[.,]\d{1,2})?\s?R\s?\d{2}(?:[.,]\d)?|\d{2}[.,]\d{1,2}\s?-\s?\d{2}/i;
 const normSize=x=>String(x||'').toUpperCase().replace(/\s+/g,'').replace(',','.').replace(/(\d)(Z?R)(\d)/,'$1 $2$3');
 const keyOf=(b,m,z)=>[b,m,normSize(z)].map(x=>String(x||'').toLowerCase().replace(/\s+/g,'')).join('|');
@@ -334,26 +335,30 @@ async function readFile(f){
 function pickSheet(){
   const rows=XLSX.utils.sheet_to_json(imp.wb.Sheets[imp.sheet],{header:1,defval:'',raw:true}).filter(r=>r.some(c=>String(c).trim()!==''));
   imp.rows=rows;let best=0,bi=0;
-  for(let i=0;i<Math.min(20,rows.length);i++){const sc=Object.values(GUESS).filter(re=>rows[i].some(c=>typeof c==='string'&&re.test(c))).length;if(sc>best){best=sc;bi=i}}
-  imp.h=bi;imp.map={};const hdr=rows[bi]||[],used=new Set();
-  for(const [k] of FIELDS){const j=hdr.findIndex((c,j)=>!used.has(j)&&typeof c==='string'&&GUESS[k].test(c));imp.map[k]=j;if(j>=0)used.add(j)}
+  for(let i=0;i<Math.min(20,rows.length);i++){const sc=Object.keys(GUESS).filter(k=>rows[i].some(c=>isH(c,k))).length;if(sc>best){best=sc;bi=i}}
+  imp.h=bi;pickSheetHeader();
 }
 function seasonOf(v){const x=String(v||'').toLowerCase();return /всесез|all.?season|m\+s/.test(x)?'Всесезон':/зим|winter/.test(x)?'Зима':/лет|summer/.test(x)?'Лето':''}
 function impLines(){
-  const known=new Map();for(const [id,p] of S.products)known.set(keyOf(p.brand,p.model,p.size),id);
+  const known=new Map();for(const [id,p] of S.products){known.set(keyOf(p.brand,p.model,p.size),id);if(p.sku)known.set('sku:'+String(p.sku).trim().toLowerCase(),id)}
   const out=[],skip=[];let n=0;
   for(const r of imp.rows.slice(imp.h+1)){n++;
     const g=k=>imp.map[k]>=0?String(r[imp.map[k]]??'').trim():'';
     let model=g('model'),size=g('size'),brand=g('brand')||imp.defBrand.trim();
-    if(!size){const m=model.match(SIZE_RE);if(m){size=m[0];model=model.replace(m[0],'').replace(/\s{2,}/g,' ').trim()}}
+    if(size){const m=size.match(SIZE_RE);if(m&&m[0].length<size.length){model=(model+' '+size.replace(m[0],' ')).trim();size=m[0]}}
+    if(!size){const m=model.match(SIZE_RE);if(m){size=m[0];model=model.replace(m[0],' ')}}
+    let sea=seasonOf(g('season'))||seasonOf(brand)||seasonOf(model);
+    const SEA=/\(?\s*(всесезонн?\S*|зимн?\S*|зима|летн?\S*|лето)\s*\)?/ig;
+    brand=brand.replace(SEA,' ').replace(/\s{2,}/g,' ').trim();model=model.replace(SEA,' ');
+    if(brand)model=model.replace(new RegExp('(^|\\s)'+brand.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=\\s|$)','ig'),' ');
+    model=model.replace(/\s{2,}/g,' ').trim().replace(/^[-–—,;:\s]+/,'');
     if(!brand&&model){const w=model.split(/\s+/);brand=w.shift();model=w.join(' ')}
     const qty=Math.round(num(g('qty')));
     if(!brand&&!model&&!size)continue;
     if(/итого|всего|total/i.test(brand+' '+model)){continue}
     if(!imp.onlyCat&&qty<=0){skip.push(n);continue}
-    let sea=seasonOf(g('season'));if(!sea){sea=seasonOf(model);if(sea)model=model.replace(/\(?\s*(всесезонн?\S*|зимн?\S*|зима|летн?\S*|лето)\s*\)?/i,' ').replace(/\s{2,}/g,' ').trim()}
-    size=normSize(size);const key=keyOf(brand,model,size);
-    out.push({brand,model,size,season:sea||imp.season,sku:g('sku'),qty,price:num(g('price')),key,pid:known.get(key)||''});
+    size=normSize(size);const sku=g('sku'),key=sku?'sku:'+sku.toLowerCase():keyOf(brand,model,size);
+    out.push({brand,model,size,season:sea||imp.season,sku,qty,price:num(g('price')),key,pid:known.get(key)||known.get(keyOf(brand,model,size))||''});
   }
   return{out,skip};
 }
@@ -383,8 +388,8 @@ function vImport(){
   ${need?'<div class="msg bad" style="margin-top:14px">Выберите столбец с количеством.</div>':''}
   <div class="total" style="margin:18px 0 12px"><div>Строк: <b>${fmt(out.length)}</b>${imp.onlyCat?'':` · ${fmt(pcs)} шт · <strong>${money(sum)}</strong>`} · новых позиций в каталоге: <b>${fmt(fresh.size)}</b>${skip.length?` · пропущено строк без количества: ${skip.length}`:''}</div>
   <div style="display:flex;gap:8px"><button class="ghost" id="xcancel">Другой файл</button><button id="xsave"${!out.length||need||!canWrite?' disabled':''}>${imp.onlyCat?'Добавить в каталог':'Провести приход'}</button></div></div>
-  ${out.length?`<div class="scroll"><table><thead><tr><th>Бренд</th><th>Модель</th><th>Размер</th><th>Сезон</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Сумма</th><th>В каталоге</th></tr></thead><tbody>
-  ${out.slice(0,300).map(l=>`<tr><td>${esc(l.brand)}</td><td>${esc(l.model)}</td><td>${esc(l.size)}</td><td>${esc(l.season)}</td><td class="n">${fmt(l.qty)}</td><td class="n">${l.price?money(l.price):''}</td><td class="n">${money(l.qty*l.price)}</td><td>${l.pid?'<span class="chip ok">есть</span>':'<span class="chip">новая</span>'}</td></tr>`).join('')}</tbody></table></div>${out.length>300?`<p class="note">Показаны первые 300 строк из ${fmt(out.length)}; проведены будут все.</p>`:''}`:'<div class="empty">Строк с шинами не найдено. Проверьте столбцы и строку заголовков.</div>'}</section>`;
+  ${out.length?`<div class="scroll"><table><thead><tr><th>Артикул</th><th>Бренд</th><th>Модель</th><th>Размер</th><th>Сезон</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Сумма</th><th>В каталоге</th></tr></thead><tbody>
+  ${out.slice(0,300).map(l=>`<tr><td>${esc(l.sku)}</td><td>${esc(l.brand)}</td><td>${esc(l.model)}</td><td>${esc(l.size)}</td><td>${esc(l.season)}</td><td class="n">${fmt(l.qty)}</td><td class="n">${l.price?money(l.price):''}</td><td class="n">${money(l.qty*l.price)}</td><td>${l.pid?'<span class="chip ok">есть</span>':'<span class="chip">новая</span>'}</td></tr>`).join('')}</tbody></table></div>${out.length>300?`<p class="note">Показаны первые 300 строк из ${fmt(out.length)}; проведены будут все.</p>`:''}`:'<div class="empty">Строк с шинами не найдено. Проверьте столбцы и строку заголовков.</div>'}</section>`;
 }
 function impInput(t){if(!imp||!imp.rows)return false;const m={xbrand:'defBrand',xdate:'date',xno:'no',xparty:'party'}[t.id];if(m){imp[m]=t.value;return true}return false}
 function impChange(t){
@@ -398,7 +403,13 @@ function impChange(t){
   else return;
   render();
 }
-function pickSheetHeader(){const hdr=imp.rows[imp.h]||[],used=new Set();for(const [k] of FIELDS){const j=hdr.findIndex((c,j)=>!used.has(j)&&typeof c==='string'&&GUESS[k].test(c));imp.map[k]=j;if(j>=0)used.add(j)}}
+function pickSheetHeader(){
+  const hdr=imp.rows[imp.h]||[],used=new Set();imp.map={};
+  for(const [k] of FIELDS){let j=-1;for(const re of GUESS[k]){j=hdr.findIndex((c,i)=>!used.has(i)&&typeof c==='string'&&re.test(c));if(j>=0)break}imp.map[k]=j;if(j>=0)used.add(j)}
+  if(imp.map.model<0&&imp.map.size<0){const data=imp.rows.slice(imp.h+1,imp.h+60);let best=-1,bc=0;
+    for(let i=0;i<Math.max(0,...data.map(r=>r.length));i++){if(used.has(i))continue;const c=data.filter(r=>SIZE_RE.test(String(r[i]??''))).length;if(c>bc){bc=c;best=i}}
+    if(bc>=3)imp.map.model=best}
+}
 async function impClick(t){
   if(t.id==='xcancel'){imp=null;render()}
   else if(t.id==='xtpl'){try{await loadXLSX();const ws=XLSX.utils.aoa_to_sheet([['Бренд','Модель','Размер','Сезон','Количество','Цена закупа','Артикул'],['Michelin','X Multi D','315/80 R22.5','Всесезон',20,185000,''],['Triangle','TR685','315/80 R22.5','Всесезон',40,98000,''],['Bridgestone','Blizzak','205/55 R16','Зима',16,38000,'']]);ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:10},{wch:11},{wch:12},{wch:10}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Приход');const dl=await claude.use('downloads');dl&&dl.save({filename:'obrazec-prihoda.xlsx',data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){}}
