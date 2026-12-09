@@ -2,604 +2,655 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Склад шин</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F2620">
+<title>IZ · Шины и шиномонтаж</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Crect width='56' height='56' rx='14' fill='%23FFC914'/%3E%3Cg fill='%230F2620'%3E%3Crect x='11' y='13' width='8' height='30' rx='2'/%3E%3Cpath d='M24 13h21v6.5L33 36.5h12V43H23.5v-6.5L35.5 19.5H24z'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rubik:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: рабочий складской инструмент, спокойный и точный, как хорошая учётная книга.
-   IDEA: складская карточка учёта (приход / расход / остаток) с полосой протектора вверху.
-   PICTURE: сам инструмент: цифры склада и таблица остатков в первом экране.
-   COLOUR and TYPE: белый, чернила #121212, сланцевый #2e6f8e для действий, красный #e3120b только для «нет / мало»; Source Serif 4 + Inter.
-   LAYOUT: заголовок и 4 цифры склада, ряд вкладок, одна рабочая область; на телефоне всё в колонку. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mute:light-dark(#5b6670,#9fb0ba);--line:light-dark(#d9e1e6,#28363e);--panel:light-dark(#e3ecf0,#18252c);--pri:light-dark(#2e6f8e,#5fa8cc);--red:light-dark(#e3120b,#ff5a4f);--ok:light-dark(#2d7a46,#5cc183);--warn:light-dark(#a86200,#f0a640)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-.tread{height:14px;background:var(--ink);-webkit-mask:repeating-linear-gradient(115deg,#000 0 10px,transparent 10px 16px);mask:repeating-linear-gradient(115deg,#000 0 10px,transparent 10px 16px)}
-.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
-header{padding:28px 0 8px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
-h1{font:600 clamp(32px,5vw,46px)/1.05 "Source Serif 4",Georgia,serif;margin:0;text-wrap:balance}
-.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
-.sync{font-size:13px;color:var(--mute)}.sync b{color:var(--red);font-weight:600}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin:18px 0 0}
-.kpi{padding:14px 16px 14px 0}.kpi+.kpi{padding-left:16px;border-left:1px solid var(--line)}
-.kpi span{display:block;font-size:13px;color:var(--mute)}.kpi strong{font-size:clamp(22px,3.4vw,32px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-.kpi.alert strong{color:var(--red)}
-nav{display:flex;gap:4px;overflow-x:auto;margin:18px 0 0;border-bottom:1px solid var(--line)}
-nav a{flex:none;padding:12px 14px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px}
-nav a.on{color:var(--ink);border-color:var(--pri)}nav a:focus-visible{outline:2px solid var(--pri)}
-main{padding:22px 0 60px}
-h2{font:600 22px/1.2 Inter,sans-serif;margin:0 0 4px}h3{font:600 17px/1.3 Inter,sans-serif;margin:22px 0 6px}main ol{padding-left:1.3em}main li{margin:4px 0}.lead{color:var(--mute);margin:0 0 16px;font-size:15px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 14px}
-label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
-input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px;width:100%}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
-button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--pri);background:var(--pri);color:#fff;cursor:pointer}
-button.ghost{background:transparent;color:var(--pri)}button.danger{background:transparent;color:var(--red);border-color:var(--red)}
-button.x{background:transparent;border:0;color:var(--mute);padding:0 10px;font-size:22px;font-weight:400}
-button:disabled{opacity:.5;cursor:default}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:transparent;color:var(--ink);font-weight:500}.seg button.on{background:var(--panel);color:var(--pri);font-weight:600}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th{font-size:13px;color:var(--mute);font-weight:500;text-align:left;padding:8px 10px;border-bottom:2px solid var(--ink);white-space:nowrap}
-td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
-.n{text-align:right;white-space:nowrap}th.n{text-align:right}
-tr.click{cursor:pointer}tr.click:hover td{background:var(--panel)}
-tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
-.t1{font-weight:600}.t2{font-size:13px;color:var(--mute)}
-.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;background:var(--panel)}
-.chip.out{color:#fff;background:var(--red)}.chip.low{color:var(--warn);background:transparent;border:1px solid var(--warn)}.chip.ok{color:var(--ok)}
-.k-in{color:var(--ok)}.k-out{color:var(--pri)}.k-wo{color:var(--red)}
-.card{background:var(--panel);border-radius:12px;padding:18px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
-.lines{display:grid;gap:8px;margin:14px 0}
-.line{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 120px 44px;gap:8px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}.line .find{grid-column:1/-1}.findrow{grid-column:1/-1;display:flex;gap:8px;align-items:end}.findrow .find{flex:1}.cam{display:inline-flex;align-items:center;gap:6px;padding:0 12px}.chosen{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;background:var(--bg);border-left:4px solid var(--ok);border-radius:8px;padding:10px 12px}.chosen .hint{flex:1 1 220px}.linkb{background:none;border:0;color:var(--pri);padding:0 4px;min-height:36px}.res{grid-column:1/-1;display:grid;gap:6px}.res:empty{display:none}.pickb{display:grid;gap:2px;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:500;padding:9px 12px;line-height:1.3}.pickb small{color:var(--mute);font-weight:400;font-size:13px}.pickb.best{border:2px solid var(--pri)}.scan{font-size:14px;color:var(--mute)}.scan.bad{color:var(--red)}
-.line .sum{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;white-space:nowrap}
-.line .hint{grid-column:1/-1;font-size:15px;white-space:pre-line;margin:0}.line .hint:empty{display:none}.line .hint{color:var(--ink);font-weight:500}.line .hint.bad{color:var(--red)}
-.hint.bad{color:var(--red)}.hint{color:var(--mute)}
-.total{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;border-top:2px solid var(--ink);padding-top:12px}
-.total strong{font-size:24px;white-space:nowrap}
-.empty{padding:36px 18px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
-.msg{padding:10px 14px;border-radius:8px;margin:0 0 14px;font-size:15px;background:var(--panel)}.msg.bad{color:var(--red)}
-.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;overflow:auto;z-index:9}
-.dlg{background:var(--bg);border-radius:14px;width:min(760px,100%);padding:22px;box-shadow:0 20px 60px rgb(0 0 0/.3)}
-.dlg header{padding:0 0 10px;align-items:start}
-.scroll{overflow-x:auto}
-.note{font-size:13px;color:var(--mute);margin-top:14px}
-[hidden]{display:none!important}
-@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0;padding-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--line)}
-.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.line>label.find{grid-column:1/-1}.line .sum{grid-column:1/3;justify-content:flex-start}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tfoot tr{border-top:2px solid var(--ink)}}
-
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+:root{--dark:#0F2620;--dark2:#173A31;--y:#FFC914;--bg:#F3F4F1;--card:#fff;--ink:#14231F;--body:#5A6A65;--line:#E3E7E3;--cream:#FFF8E1;--red:#C62828;--green:#1E7D4F;--amber:#8A6200}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:Rubik,Inter,Arial,sans-serif;margin:0}
+h1{font-size:26px}h2{font-size:19px}h3{font-size:16px}
+.muted{color:var(--body)}.small{font-size:13px}.up{color:var(--green)}.down{color:var(--red)}
+.hidden{display:none!important}
+header{background:var(--dark);color:#fff;padding:0 max(16px,env(safe-area-inset-left));position:sticky;top:0;z-index:20}
+.top{display:flex;align-items:center;gap:14px;height:68px;max-width:1440px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:11px}
+.logo b{font-family:Rubik;font-weight:800;font-size:21px;letter-spacing:1px;display:block;line-height:1}
+.logo span{font-size:11px;color:#9FB8B0;letter-spacing:1px;text-transform:uppercase;font-weight:600}
+.spacer{flex:1}
+.user{display:flex;align-items:center;gap:9px;border:1px solid #2A4F45;border-radius:30px;padding:5px 14px 5px 5px;font-size:14px;background:none;cursor:pointer;color:#fff}
+.av{width:30px;height:30px;border-radius:50%;background:var(--y);color:var(--dark);font-weight:800;display:grid;place-items:center;font-size:12px;flex:none}
+nav{display:flex;gap:2px;max-width:1440px;margin:0 auto;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{padding:12px 18px;color:#DDE7E3;font-weight:600;border:0;background:none;border-radius:12px 12px 0 0;cursor:pointer;white-space:nowrap;display:flex;gap:7px;align-items:center}
+nav button.on{background:var(--bg);color:var(--ink)}
+main{max-width:1440px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-left)) 60px;display:flex;flex-direction:column;gap:18px}
+.row{display:flex;gap:16px;flex-wrap:wrap}.row>*{min-width:0}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line);padding:20px}
+.kpi{flex:1 1 200px}.kpi .l{font-size:12px;color:var(--body);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-family:Rubik;font-size:28px;font-weight:700;margin:6px 0 2px;white-space:nowrap}
+.kpi.dk{background:var(--dark);border-color:var(--dark);color:#fff}.kpi.dk .l,.kpi.dk .muted{color:#9FB8B0}.kpi.dk .v{color:var(--y)}
+.btn{background:var(--y);color:var(--dark);font-weight:700;border-radius:10px;padding:10px 16px;border:0;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:#fff;border:1.5px solid var(--line)}
+.btn.dark{background:var(--dark);color:#fff}
+.btn.red{background:#fff;color:var(--red);border:1.5px solid #F2C4C4}
+.btn.sm{padding:6px 11px;font-size:13px;border-radius:8px}
+.btn.big{padding:15px;font-size:17px;width:100%}
+input.f,select.f,textarea.f{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;width:100%;outline:none}
+input.f:focus,select.f:focus,textarea.f:focus{border-color:var(--dark)}
+label.fl{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--body)}
+.search{max-width:440px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11.5px;color:var(--body);text-transform:uppercase;letter-spacing:.6px;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:700;white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.click{cursor:pointer}tr.click:hover td{background:#FAFBF8}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tw{overflow-x:auto}
+.pill{display:inline-block;border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.p-ok{background:#E3F4EA;color:var(--green)}.p-warn{background:#FFF1C7;color:var(--amber)}.p-bad{background:#FDE3E3;color:var(--red)}.p-gray{background:#EEF0EE;color:var(--body)}.p-dark{background:var(--dark);color:#fff}
+.hl td{background:var(--cream)}
+.brand{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:#EEF0EE;margin-right:6px;text-transform:uppercase;letter-spacing:.3px;vertical-align:1px}
+.size{font-family:Rubik;font-weight:700;font-size:15px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 12px;border-radius:20px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--dark);color:#fff;border-color:var(--dark)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;font-weight:600;background:#fff}
+.seg button{padding:8px 13px;border:0;background:none;cursor:pointer}.seg .on{background:var(--dark);color:#fff}
+.bars{display:flex;align-items:flex-end;gap:4px;height:150px;margin-top:12px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:10px;color:var(--body);height:100%}
+.bars i{display:block;width:100%;border-radius:4px 4px 0 0;background:#CFE0DA;min-height:2px}.bars i.y{background:var(--y)}
+.total{font-family:Rubik;font-size:30px;font-weight:800;white-space:nowrap}
+.qtyb{display:inline-flex;align-items:center;gap:6px}
+.qtyb button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;font-weight:700;cursor:pointer}
+.op{border-left:4px solid var(--line);padding:12px 14px;background:#fff;border-radius:0 12px 12px 0;display:flex;flex-direction:column;gap:6px}
+.op-sale{border-color:var(--y)!important}.op-receipt{border-color:var(--green)!important}.op-adjust,.op-cancel{border-color:var(--red)!important}
+.op.canceled{opacity:.6}
+.note{background:var(--cream);border-radius:8px;padding:7px 10px;font-size:13.5px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:99;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:90vw}
+.toast.err{background:var(--red)}
+.modal{position:fixed;inset:0;background:rgba(15,38,32,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.modal>.card{width:min(560px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.login{min-height:100vh;display:grid;place-items:center;background:var(--dark);padding:20px}
+.login .card{width:min(400px,100%);display:flex;flex-direction:column;gap:14px}
+.sell{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
+.res{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line)}
+.res .info{flex:1;min-width:0}
+.res .price{font-weight:700;white-space:nowrap;text-align:right}
+.cartline{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.cartline .info{flex:1;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bar{height:7px;border-radius:4px;background:#EEF0EE;overflow:hidden;width:70px;display:inline-block;vertical-align:middle;margin-right:7px}.bar i{display:block;height:100%}
+.empty{padding:40px;text-align:center;color:var(--body)}
+@media (max-width:860px){
+ .sell{grid-template-columns:1fr}
+ .sell>.card:last-child{position:static!important}
+ .top{height:60px}.logo span{display:none}.user .nm{display:none}.user{padding:4px}
+ h1{font-size:22px}
+ .kpi .v{font-size:23px}
+ .hide-m{display:none}
+ table.stack thead{display:none}
+ table.stack tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+ table.stack td{border:0;padding:0}
+ table.stack td.n{text-align:right}
+ .grid2{grid-template-columns:1fr}
+}
+</style>
+</head>
 <body>
-<div class="tread" aria-hidden="true"></div>
-<div class="wrap">
-<header><div><h1>Склад шин</h1><p class="sub">Приход, расход, списание, остатки и отчёт за период</p></div><div class="sync"><span id="sync">Подключаюсь к базе…</span> · <a href="#" onclick="skladLogout();return false" style="color:inherit">Выйти</a></div></header>
-<div class="kpis" id="kpis"></div>
-<nav id="nav">
-<a href="#stock">Остатки</a><a href="#in">Приход</a><a href="#import">Приход из Excel</a><a href="#out">Расход</a><a href="#wo">Списание</a><a href="#journal">Журнал</a><a href="#report">Отчёт</a><a href="#catalog">Каталог шин</a><a href="#help">Инструкция</a>
-</nav>
-<main id="main"></main>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="iz" viewBox="0 0 56 56"><rect width="56" height="56" rx="14" fill="#FFC914"/><g fill="#0F2620"><rect x="11" y="13" width="8" height="30" rx="2"/><path d="M24 13h21v6.5L33 36.5h12V43H23.5v-6.5L35.5 19.5H24z"/></g><g fill="#FFC914"><rect x="11" y="20" width="8" height="2.6"/><rect x="11" y="27" width="8" height="2.6"/><rect x="11" y="34" width="8" height="2.6"/></g></symbol></defs></svg>
+
+<div id="login" class="login hidden">
+ <form class="card" id="loginForm">
+  <div class="logo"><svg width="48" height="48"><use href="#iz"/></svg><div><b style="color:var(--dark)">IZ</b><span style="color:var(--body)">Шины и шиномонтаж</span></div></div>
+  <h2>Вход в программу</h2>
+  <label class="fl">Логин<input class="f" name="login" autocomplete="username" autocapitalize="none" required></label>
+  <label class="fl">Пароль или PIN<input class="f" name="password" type="password" autocomplete="current-password" required></label>
+  <button class="btn big">Войти</button>
+  <div class="muted small" id="loginErr"></div>
+ </form>
 </div>
-<div id="modal"></div>
-<input type="file" id="camfile" accept="image/*" capture="environment" hidden>
+
+<div id="app" class="hidden">
+ <header>
+  <div class="top">
+   <div class="logo"><svg width="42" height="42"><use href="#iz"/></svg><div><b>IZ</b><span>Шины и шиномонтаж</span></div></div>
+   <div class="spacer"></div>
+   <button class="btn hide-m" id="quickSell">+ Продажа</button>
+   <button class="user" id="userBtn"><div class="av" id="av"></div><span class="nm" id="uname"></span></button>
+  </div>
+  <nav id="nav"></nav>
+ </header>
+ <main id="view"></main>
+</div>
+
+<script src="xlsx.full.min.js" defer></script>
 <script>
-/* Хранилище для Netlify: те же вызовы, что у облака Claude, но через /api и Netlify Blobs */
-{
-const KEY='sklad_pin';
-let pin='';try{pin=localStorage.getItem(KEY)||''}catch(e){}
-const cache={products:[],docs:[]},subs={products:[],docs:[]};
-const snap=c=>({docs:cache[c].map(r=>{const {id,...v}=r;return{id,exists:true,data:()=>v}}),metadata:{fromCache:false,hasPendingWrites:false}});
-const fire=c=>subs[c].forEach(([f])=>f(snap(c)));
-const errAll=e=>{for(const c in subs)subs[c].forEach(([,er])=>er&&er(e))};
-const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-function login(msg){
-  if(document.getElementById('lg'))return;
-  const d=document.createElement('div');d.className='ov';d.id='lg';
-  d.innerHTML='<form class="dlg" style="width:min(400px,100%)"><h2>Вход на склад</h2><p class="lead">Введите пароль склада.</p><p class="hint bad" id="lgm"></p><label>Пароль<input id="lgp" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required></label><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="lgs" style="width:20px;min-height:20px"> Показать пароль</label><button style="margin-top:14px;width:100%">Войти</button></form>';
-  document.body.append(d);d.querySelector('#lgm').textContent=msg||'';
-  d.querySelector('form').onsubmit=e=>{e.preventDefault();pin=d.querySelector('#lgp').value.trim().toLowerCase();try{localStorage.setItem(KEY,pin)}catch(e){}d.remove();load()};
-  d.querySelector('#lgs').onchange=e=>{d.querySelector('#lgp').type=e.target.checked?'text':'password'};setTimeout(()=>d.querySelector('#lgp').focus(),50);
+"use strict";
+// ---------- общее ----------
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("ru-RU");
+const tg = (n) => fmt(n) + " ₸";
+const short = (n) => { n = Number(n) || 0; const a = Math.abs(n);
+  if (a >= 1e9) return (n / 1e9).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " млрд ₸";
+  if (a >= 1e6) return (n / 1e6).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " млн ₸";
+  return tg(n); };
+const almaty = (d) => new Date(new Date(d).getTime() + 5 * 3600e3);
+const dt = (iso) => { const d = almaty(iso); return d.toISOString().slice(8, 10) + "." + d.toISOString().slice(5, 7) + " " + d.toISOString().slice(11, 16); };
+const today = () => almaty(Date.now()).toISOString().slice(0, 10);
+const thisMonth = () => almaty(Date.now()).toISOString().slice(0, 7);
+const norm = (s) => String(s || "").toLowerCase().replace(/ё/g, "е").replace(/[rр]/g, "").replace(/[^a-zа-я0-9]/g, "");
+const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
+function toast(msg, err) {
+  const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg;
+  document.body.append(t); setTimeout(() => t.remove(), err ? 4500 : 2600);
 }
-async function api(method,path,body){
-  const r=await fetch('/api/'+path,{method,headers:{'x-pin':pin,'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
-  if(r.status===401){try{localStorage.removeItem(KEY)}catch(e){}login('Неверный пароль.');throw{code:'invalid_argument',message:'Нужен вход'}}
-  if(!r.ok){let m='Ошибка сервера '+r.status;try{m=(await r.json()).error||m}catch(e){}throw{code:'unavailable',message:m}}
-  return r.json();
+function modal(html, onMount) {
+  const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div class="card">${html}</div>`;
+  m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) m.remove(); });
+  document.body.append(m); onMount && onMount(m.firstElementChild, () => m.remove()); return m;
 }
-let busy=false,lastSig='';
-async function load(){
-  if(!pin){login();return}
-  if(busy)return;busy=true;
-  try{const d=await api('GET','data');const sig=JSON.stringify(d);if(sig!==lastSig){lastSig=sig;cache.products=d.products||[];cache.docs=d.docs||[];fire('products');fire('docs')}else{const s=document.getElementById('sync');if(s&&s.querySelector('b'))s.textContent='Данные сохраняются в облаке'}}
-  catch(e){if(e.message!=='Нужен вход'){const s=document.getElementById('sync');if(s)s.innerHTML='<b>Нет связи с сервером.</b> Повторю попытку.'}}
-  finally{busy=false}
+
+const S = { token: localStorage.getItem("iz_token"), me: null, items: {}, settings: { services: [], lowStock: 4 }, view: null, logs: {}, cart: [], svc: [] };
+const isAdmin = () => S.me?.role === "admin";
+
+async function api(path, body) {
+  const r = await fetch("/api/" + path, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: "Bearer " + (S.token || ""), ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let d = {}; try { d = await r.json(); } catch {}
+  if (r.status === 401 && path !== "login") { logout(d.error); throw new Error(d.error || "Нужно войти"); }
+  if (!r.ok) throw new Error(d.error || "Ошибка " + r.status);
+  return d;
 }
-const ref=(c,id)=>({id,path:c+'/'+id,
-  set:async v=>{await api('PUT',c+'/'+id,v);const i=cache[c].findIndex(r=>r.id===id),row={id,...v};if(i<0)cache[c].push(row);else cache[c][i]=row;fire(c)},
-  delete:async()=>{await api('DELETE',c+'/'+id);cache[c]=cache[c].filter(r=>r.id!==id);fire(c)}});
-const db={
-  collection:c=>({doc:id=>ref(c,id||newId()),onSnapshot:(f,er)=>{subs[c].push([f,er]);return()=>{}}}),
-  doc:p=>{const [c,id]=p.split('/');return ref(c,id)},
-  bulk:async b=>{await api('POST','bulk',b);for(const c of ['products','docs'])for(const row of b[c]||[]){const i=cache[c].findIndex(r=>r.id===row.id);if(i<0)cache[c].push(row);else cache[c][i]=row}fire('products');fire('docs')}
+async function loadCatalog() { const d = await api("catalog"); S.items = d.items || {}; S.settings = d.settings; }
+async function loadLog(month, force) {
+  if (!S.logs[month] || force) S.logs[month] = (await api("log?month=" + month)).ops || [];
+  return S.logs[month];
+}
+const products = () => Object.values(S.items);
+
+// ---------- вход ----------
+function logout(msg) {
+  localStorage.removeItem("iz_token"); S.token = null; S.me = null;
+  $("#app").classList.add("hidden"); $("#login").classList.remove("hidden");
+  $("#loginErr").textContent = msg || "";
+}
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = new FormData(e.target);
+  try {
+    const d = await api("login", { login: f.get("login"), password: f.get("password") });
+    S.token = d.token; localStorage.setItem("iz_token", d.token); e.target.reset(); start();
+  } catch (err) { $("#loginErr").textContent = err.message; $("#loginErr").style.color = "var(--red)"; }
+});
+
+const TABS_ADMIN = [["home", "Главная"], ["sell", "Продажа"], ["stock", "Склад"], ["receipt", "Приход"], ["journal", "Журнал"], ["staff", "Сотрудники"], ["settings", "Настройки"]];
+const TABS_MASTER = [["sell", "Продажа"], ["stock", "Склад"], ["journal", "Продажи"]];
+
+async function start() {
+  try { S.me = (await api("me")).user; } catch { return; }
+  $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+  $("#av").textContent = initials(S.me.name);
+  $("#uname").textContent = S.me.name + (isAdmin() ? " · управляющий" : " · мастер");
+  $("#quickSell").classList.toggle("hidden", !isAdmin());
+  await loadCatalog().catch((e) => toast(e.message, 1));
+  go(location.hash.slice(1) || (isAdmin() ? "home" : "sell"));
+}
+$("#userBtn").onclick = () => modal(`<h2>${esc(S.me.name)}</h2><div class="muted">Логин: <b>${esc(S.me.login)}</b> · ${isAdmin() ? "управляющий, полный доступ" : "мастер: продажа и комментарии"}</div>
+  <div class="row"><button class="btn red" id="lo">Выйти</button><span class="spacer"></span><button class="btn ghost" data-close>Закрыть</button></div>`,
+  (c) => { $("#lo", c).onclick = () => { logout(); c.parentElement.remove(); }; });
+$("#quickSell").onclick = () => go("sell");
+
+function go(v) {
+  const tabs = isAdmin() ? TABS_ADMIN : TABS_MASTER;
+  if (!tabs.some((t) => t[0] === v)) v = tabs[0][0];
+  $("#view").onclick = $("#view").oninput = null;
+  S.view = v; history.replaceState(null, "", "#" + v);
+  $("#nav").innerHTML = tabs.map(([k, l]) => `<button class="${k === v ? "on" : ""}" data-go="${k}">${l}</button>`).join("");
+  VIEWS[v]();
+  window.scrollTo(0, 0);
+}
+$("#nav").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+
+// ---------- Главная ----------
+const VIEWS = {};
+VIEWS.home = async () => {
+  const v = $("#view");
+  const ps = products();
+  const qty = ps.reduce((s, p) => s + p.qty, 0);
+  const cost = ps.reduce((s, p) => s + p.qty * (p.cost || 0), 0);
+  const retail = ps.reduce((s, p) => s + p.qty * (p.retail || 0), 0);
+  const brands = new Set(ps.filter((p) => p.qty > 0).map((p) => p.brand));
+  const low = ps.filter((p) => p.qty > 0 && p.qty <= (S.settings.lowStock ?? 4)).sort((a, b) => a.qty - b.qty);
+  v.innerHTML = `<div><h1>Ассалямуалейкум${S.me.root ? "" : ", " + esc(S.me.name.split(" ")[0])}!</h1><div class="muted">${almaty(Date.now()).toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" })} · всё по точке на одном экране</div></div>
+  ${ps.length ? "" : `<div class="card" style="background:var(--cream)"><b>Склад пока пустой.</b> Откройте вкладку «Приход» и загрузите Excel поставщика. <button class="btn sm" data-go2="receipt">Загрузить Excel</button></div>`}
+  <div class="row">
+   <div class="card kpi dk"><div class="l">Шин на складе</div><div class="v">${fmt(qty)} шт</div><div class="muted small">${ps.filter((p) => p.qty > 0).length} позиций · ${brands.size} брендов</div></div>
+   <div class="card kpi"><div class="l">Склад по закупу</div><div class="v">${short(cost)}</div><div class="muted small">столько вложено в шины</div></div>
+   <div class="card kpi"><div class="l">Склад по рознице</div><div class="v">${short(retail)}</div><div class="up small">будущая маржа ${short(retail - cost)}</div></div>
+   <div class="card kpi" id="kMonth"><div class="l">Продажи за месяц</div><div class="v">…</div></div>
+  </div>
+  <div class="row">
+   <div class="card" style="flex:2 1 460px"><div class="row" style="justify-content:space-between;align-items:center"><h2>Выручка по дням</h2><span class="muted small" id="todayRev"></span></div><div class="bars" id="bars"></div><div class="row small" id="chan" style="margin-top:14px;gap:22px"></div></div>
+   <div class="card" style="flex:1 1 300px"><h2>⚠ Заканчиваются</h2>
+    ${low.length ? `<table style="margin-top:6px">${low.slice(0, 7).map((p) => `<tr><td><span class="size">${esc(p.size)}</span><br><span class="muted small">${esc(p.brand)} · ${esc(p.season || "")}</span></td><td class="n"><span class="pill ${p.qty <= 2 ? "p-bad" : "p-warn"}">${p.qty} шт</span></td></tr>`).join("")}</table>` : `<div class="muted" style="margin-top:10px">Всё в достатке</div>`}
+   </div>
+  </div>
+  <div class="row">
+   <div class="card" style="flex:1 1 420px"><h2>По брендам</h2><div class="tw"><table style="margin-top:6px"><tr><th>Бренд</th><th class="n">Шт</th><th class="n">Закуп</th><th class="n">Розница</th></tr>
+   ${[...brands].map((b) => { const bp = ps.filter((p) => p.brand === b); return { b, q: bp.reduce((s, p) => s + p.qty, 0), c: bp.reduce((s, p) => s + p.qty * p.cost, 0), r: bp.reduce((s, p) => s + p.qty * p.retail, 0) }; })
+      .sort((a, b) => b.q - a.q).map((x) => `<tr><td><span class="brand">${esc(x.b)}</span></td><td class="n">${fmt(x.q)}</td><td class="n">${short(x.c)}</td><td class="n">${short(x.r)}</td></tr>`).join("")}</table></div></div>
+   <div class="card" style="flex:1 1 360px"><h2>Последние операции</h2><div id="lastOps" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div></div>
+  </div>`;
+  v.querySelectorAll("[data-go2]").forEach((b) => (b.onclick = () => go(b.dataset.go2)));
+  const ops = await loadLog(thisMonth(), true).catch(() => []);
+  const sales = ops.filter((o) => o.type === "sale" && !o.canceled);
+  const rev = sales.reduce((s, o) => s + o.total, 0), prof = sales.reduce((s, o) => s + o.total - o.costSum, 0);
+  const tires = sales.reduce((s, o) => s + o.items.reduce((a, i) => a + i.qty, 0), 0);
+  $("#kMonth").innerHTML = `<div class="l">Продажи за месяц</div><div class="v">${short(rev)}</div><div class="up small">${fmt(tires)} шин · прибыль ${short(prof)}</div>`;
+  const days = new Date(+thisMonth().slice(0, 4), +thisMonth().slice(5, 7), 0).getDate();
+  const byDay = Array(days).fill(0); sales.forEach((o) => byDay[+almaty(o.t).toISOString().slice(8, 10) - 1] += o.total);
+  const mx = Math.max(1, ...byDay), td = +today().slice(8, 10);
+  $("#bars").innerHTML = byDay.map((x, i) => `<div title="${i + 1}: ${tg(x)}"><i class="${i + 1 === td ? "y" : ""}" style="height:${(x / mx) * 120}px"></i>${(i + 1) % 5 === 0 || i === 0 ? i + 1 : "&nbsp;"}</div>`).join("");
+  $("#todayRev").textContent = "Сегодня: " + tg(byDay[td - 1]);
+  const ch = {}; sales.forEach((o) => (ch[o.channel] = (ch[o.channel] || 0) + o.total));
+  $("#chan").innerHTML = Object.entries(ch).sort((a, b) => b[1] - a[1]).map(([k, x]) => `<span><b>${esc(k)}</b> ${Math.round((x / rev) * 100)}%</span>`).join("") || `<span class="muted">Продаж в этом месяце ещё нет</span>`;
+  $("#lastOps").innerHTML = ops.slice(-6).reverse().map(opShort).join("") || `<div class="muted">Пока пусто</div>`;
 };
-const downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
-window.claude={use:async k=>k==='db'?db:k==='downloads'?downloads:k==='user'?{can:async()=>true}:null};
-window.skladLogout=()=>{try{localStorage.removeItem(KEY)}catch(e){}pin='';location.reload()};
-setTimeout(load,0);
-setInterval(()=>{if(document.visibilityState==='visible'&&pin&&!document.querySelector('#main :focus'))load()},20000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
+const OPN = { sale: "Продажа", receipt: "Приход", adjust: "Корректировка", cancel: "Отмена продажи", edit: "Изменение шины", user: "Сотрудники", settings: "Настройки" };
+const OPC = { sale: "p-warn", receipt: "p-ok", adjust: "p-bad", cancel: "p-bad", edit: "p-gray", user: "p-gray", settings: "p-gray" };
+function opShort(o) {
+  const what = o.type === "sale" ? tg(o.total) + " · " + o.items.reduce((a, i) => a + i.qty, 0) + " шт"
+    : o.type === "receipt" ? fmt(o.qty) + " шт · " + short(o.costSum) : o.type === "user" ? `${o.name}: ${o.action}` : o.reason || "";
+  return `<div class="row" style="align-items:center;gap:10px;flex-wrap:nowrap"><span class="pill ${OPC[o.type]}">${OPN[o.type]}</span><span style="flex:1;min-width:0" class="small">${esc(what)}${o.canceled ? ' <span class="pill p-bad">отменена</span>' : ""}</span><span class="muted small" style="white-space:nowrap">${dt(o.t)} · ${esc(o.byName)}</span></div>`;
 }
-</script>
-<script>
-{
-const $=s=>document.querySelector(s);
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
-const fmt=n=>Math.round(n).toLocaleString('ru-RU');
-const money=n=>fmt(n)+' ₸';
-const pad=n=>String(n).padStart(2,'0');
-const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const today=()=>ds(new Date());
-const ruDate=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
-const KIND={in:{t:'Приход',p:'П',party:'Поставщик',cls:'k-in',sign:1},out:{t:'Расход',p:'Р',party:'Покупатель',cls:'k-out',sign:-1},wo:{t:'Списание',p:'С',party:'Причина',cls:'k-wo',sign:-1}};
-const SEASONS=['Лето','Зима','Всесезон'];
-const CATS=['Легковые','Внедорожник','Грузовые','Спецтехника'];
 
-let db=null,canWrite=true,online=false;
-const S={products:new Map(),docs:[]};
-let draft={in:null,out:null,wo:null};
-let ui={q:'',filter:'all',from:'',to:'',flash:'',pf:null};
-const flash=()=>ui.flash?`<div class="msg">${esc(ui.flash)}</div>`:'';
+// ---------- Склад ----------
+const SF = { q: "", brand: "", season: "", low: false, page: 1 };
+VIEWS.stock = () => {
+  const ps = products();
+  const brands = [...new Set(ps.map((p) => p.brand))].sort();
+  $("#view").innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h1>Склад</h1><div class="muted">Сколько есть, почём купили, почём продаём${isAdmin() ? " · нажмите на шину, чтобы изменить цену или остаток" : ""}</div></div>
+   ${isAdmin() ? `<button class="btn ghost" id="exp">⬇ Выгрузить в Excel</button>` : ""}</div>
+  <div class="card" style="padding:0">
+   <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+    <input class="f search" id="sq" placeholder="🔍 Размер или бренд: 205/55 R16, 1856515, Triangle" value="${esc(SF.q)}">
+    <div class="chips" id="sch"><button class="chip ${!SF.brand ? "on" : ""}" data-b="">Все бренды</button>${brands.map((b) => `<button class="chip ${SF.brand === b ? "on" : ""}" data-b="${esc(b)}">${esc(b)}</button>`).join("")}
+     <button class="chip ${SF.low ? "on" : ""}" data-low="1">Мало (≤ ${S.settings.lowStock ?? 4})</button></div>
+   </div>
+   <div class="tw" id="stbl"></div>
+  </div>`;
+  const draw = () => {
+    const toks = SF.q.split(/\s+/).map(norm).filter(Boolean);
+    const list = ps.filter((p) => (!SF.brand || p.brand === SF.brand) && (!SF.low || p.qty <= (S.settings.lowStock ?? 4)) && (p.qty > 0 || SF.q || isAdmin())
+      && toks.every((t) => (p._k ||= norm(p.size + " " + p.brand + " " + p.name + " " + p.a)).includes(t)))
+      .sort((a, b) => (b.qty > 0) - (a.qty > 0) || a.size.localeCompare(b.size, "ru", { numeric: true }));
+    const shown = list.slice(0, SF.page * 100);
+    const tq = list.reduce((s, p) => s + p.qty, 0), tc = list.reduce((s, p) => s + p.qty * p.cost, 0), tr = list.reduce((s, p) => s + p.qty * p.retail, 0);
+    $("#stbl").innerHTML = list.length ? `<table class="stack"><thead><tr><th>Шина</th><th>Сезон</th><th class="n">Остаток</th><th class="n">Закуп</th><th class="n">Розница</th><th class="n">Kaspi</th><th class="n">Маржа</th><th>Место</th></tr></thead><tbody>
+     ${shown.map((p) => { const m = p.retail ? Math.round(((p.retail - p.cost) / p.retail) * 100) : 0; const lowc = p.qty === 0 ? "var(--body)" : p.qty <= (S.settings.lowStock ?? 4) ? "var(--red)" : "var(--ink)";
+       return `<tr class="${isAdmin() ? "click" : ""}" data-a="${esc(p.a)}"><td><span class="size">${esc(p.size)}</span> <span class="brand">${esc(p.brand)}</span>${p.spike ? '<span class="pill p-gray">шип</span>' : ""}<div class="muted small">${esc(p.name)}</div></td>
+       <td class="hide-m">${esc(p.season || "")}</td><td class="n"><b style="color:${lowc};font-size:16px">${p.qty}</b> шт</td><td class="n hide-m">${fmt(p.cost)}</td><td class="n"><b>${tg(p.retail)}</b></td><td class="n hide-m">${p.kaspi ? fmt(p.kaspi) : '<span class="muted">—</span>'}</td><td class="n hide-m up">${m}%</td><td class="hide-m">${esc(p.place || "")}</td></tr>`; }).join("")}</tbody></table>
+     ${list.length > shown.length ? `<div style="padding:14px;text-align:center"><button class="btn ghost" id="more">Показать ещё (${list.length - shown.length})</button></div>` : ""}
+     <div class="row small" style="padding:14px 16px;gap:28px"><span>Найдено: <b>${list.length}</b> позиций · <b>${fmt(tq)} шт</b></span><span>Закуп: <b>${short(tc)}</b></span><span>Розница: <b>${short(tr)}</b></span><span class="up">Маржа: ${short(tr - tc)}</span></div>`
+      : `<div class="empty">${ps.length ? "Ничего не найдено" : "Склад пустой — загрузите Excel во вкладке «Приход»"}</div>`;
+    const mb = $("#more"); if (mb) mb.onclick = () => { SF.page++; draw(); };
+  };
+  draw();
+  $("#sq").oninput = (e) => { SF.q = e.target.value; SF.page = 1; draw(); };
+  $("#sch").onclick = (e) => { const c = e.target.closest(".chip"); if (!c) return; if (c.dataset.low) SF.low = !SF.low; else SF.brand = c.dataset.b; SF.page = 1; VIEWS.stock(); };
+  $("#stbl").onclick = (e) => { const r = e.target.closest("tr[data-a]"); if (r && isAdmin()) editProduct(r.dataset.a); };
+  const ex = $("#exp"); if (ex) ex.onclick = exportStock;
+};
+function exportStock() {
+  if (!window.XLSX) return toast("Подождите секунду и попробуйте ещё раз", 1);
+  const rows = products().map((p) => ({ Артикул: p.a, Бренд: p.brand, Сезон: p.season, Размер: p.size, Номенклатура: p.name, Остаток: p.qty, Закуп: p.cost, Розница: p.retail, Kaspi: p.kaspi || "", Место: p.place || "", "Сумма закупа": p.qty * p.cost, "Сумма розницы": p.qty * p.retail }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Склад");
+  XLSX.writeFile(wb, `IZ_склад_${today()}.xlsx`);
+}
+function editProduct(a) {
+  const p = S.items[a];
+  modal(`<div><span class="brand">${esc(p.brand)}</span><span class="size">${esc(p.size)}</span><div class="muted small">${esc(p.name)} · артикул ${esc(p.a)}</div></div>
+   <div class="grid2"><label class="fl">Цена продажи, ₸<input class="f" id="pr" inputmode="numeric" value="${p.retail}"></label><label class="fl">Цена Kaspi, ₸<input class="f" id="pk" inputmode="numeric" value="${p.kaspi || ""}"></label>
+   <label class="fl">Закуп, ₸<input class="f" id="pc" inputmode="numeric" value="${p.cost}"></label><label class="fl">Место на стеллаже<input class="f" id="pl" value="${esc(p.place || "")}" placeholder="A-03"></label></div>
+   <button class="btn" id="sv">Сохранить цены</button>
+   <hr style="border:0;border-top:1px solid var(--line);width:100%">
+   <h3>Корректировка остатка</h3><div class="muted small">Сейчас на складе: <b>${p.qty} шт</b>. Например, после пересчёта или пересорта. Попадёт в журнал с вашим именем.</div>
+   <div class="grid2"><label class="fl">Изменить на (+ или −)<input class="f" id="dq" inputmode="numeric" placeholder="-1"></label><label class="fl">Причина<input class="f" id="dr" placeholder="Пересчёт, пересорт…"></label></div>
+   <div class="row"><button class="btn dark" id="adj">Провести корректировку</button><span class="spacer"></span><button class="btn ghost" data-close>Закрыть</button></div>`,
+  (c, close) => {
+    $("#sv", c).onclick = async () => { try { await api("product", { a, retail: $("#pr", c).value, kaspi: $("#pk", c).value || 0, cost: $("#pc", c).value, place: $("#pl", c).value }); await loadCatalog(); close(); toast("Сохранено"); VIEWS.stock(); } catch (e) { toast(e.message, 1); } };
+    $("#adj", c).onclick = async () => { try { await api("adjust", { reason: $("#dr", c).value, lines: [{ a, delta: $("#dq", c).value }] }); await loadCatalog(); close(); toast("Остаток исправлен"); VIEWS.stock(); } catch (e) { toast(e.message, 1); } };
+  });
+}
 
-/* ---------- расчёты ---------- */
-const label=p=>p?[p.brand,p.model].filter(Boolean).join(' '):'Удалённая позиция';
-const sortedDocs=()=>[...S.docs].sort((a,b)=>(a.date+a.created).localeCompare(b.date+b.created));
-function calc(){
-  const m=new Map();
-  for(const id of S.products.keys())m.set(id,{stock:0,inQ:0,inSum:0,last:0});
-  for(const d of sortedDocs())for(const l of d.lines||[]){
-    const r=m.get(l.pid)||m.set(l.pid,{stock:0,inQ:0,inSum:0,last:0}).get(l.pid);
-    r.stock+=KIND[d.kind].sign*l.qty;
-    if(d.kind==='in'){r.inQ+=l.qty;r.inSum+=l.qty*l.price;r.last=l.price}
+// ---------- Продажа ----------
+const SALE = { q: "", disc: 0, channel: "Точка", pay: "Kaspi QR", client: "", phone: "", car: "", note: "" };
+VIEWS.sell = () => {
+  const maxD = isAdmin() ? 50 : 5;
+  $("#view").innerHTML = `<h1>Новая продажа</h1>
+  <div class="sell">
+   <div class="card" style="padding:14px 16px">
+    <input class="f" id="q" placeholder="🔍 Размер шины: 185/65 R15 или 1856515" value="${esc(SALE.q)}" autocomplete="off" style="border-color:var(--dark);font-size:16px">
+    <div id="res"></div>
+    <h3 style="margin:18px 0 8px">Услуги</h3><div class="chips" id="svc">${(S.settings.services || []).map((s, i) => `<button class="chip" data-i="${i}">${esc(s.name)} · ${fmt(s.price)}</button>`).join("") || '<span class="muted small">Услуги задаются во вкладке «Настройки»</span>'}</div>
+   </div>
+   <div class="card" style="display:flex;flex-direction:column;gap:12px;position:sticky;top:130px">
+    <h2>Чек</h2><div id="cart"></div>
+    <div class="grid2">
+     <label class="fl">Скидка, % (до ${maxD})<input class="f" id="disc" inputmode="decimal" value="${SALE.disc || ""}" placeholder="0"></label>
+     <label class="fl">Телефон клиента<input class="f" id="ph" inputmode="tel" value="${esc(SALE.phone)}" placeholder="+7 7__"></label>
+     <label class="fl">Имя клиента<input class="f" id="cl" value="${esc(SALE.client)}"></label>
+     <label class="fl">Машина<input class="f" id="car" value="${esc(SALE.car)}" placeholder="Toyota Camry"></label>
+    </div>
+    <div><div class="muted small" style="margin-bottom:6px">Канал</div><div class="chips" data-k="channel">${["Точка", "Kaspi", "B2B", "Instagram", "WhatsApp"].map((x) => `<button class="chip ${SALE.channel === x ? "on" : ""}">${x}</button>`).join("")}</div></div>
+    <div><div class="muted small" style="margin-bottom:6px">Оплата</div><div class="chips" data-k="pay">${["Kaspi QR", "Наличные", "Карта", "Перевод", "Счёт"].map((x) => `<button class="chip ${SALE.pay === x ? "on" : ""}">${x}</button>`).join("")}</div></div>
+    <label class="fl">Комментарий<textarea class="f" id="nt" rows="2" placeholder="Например: клиент вернётся за балансировкой">${esc(SALE.note)}</textarea></label>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--dark);padding-top:10px"><b>Итого</b><span class="total" id="tot">0 ₸</span></div>
+    <button class="btn big" id="go">Провести продажу</button>
+    <div class="muted small" style="text-align:center">Остаток спишется сам. Продажа подпишется вашим именем.</div>
+   </div>
+  </div>`;
+  const drawRes = () => {
+    const toks = SALE.q.split(/\s+/).map(norm).filter(Boolean);
+    if (!toks.length) { $("#res").innerHTML = `<div class="muted small" style="padding:14px 4px">Начните вводить размер — покажу, что есть на складе.</div>`; return; }
+    const list = products().filter((p) => p.qty > 0 && toks.every((t) => (p._k ||= norm(p.size + " " + p.brand + " " + p.name + " " + p.a)).includes(t)))
+      .sort((a, b) => a.retail - b.retail).slice(0, 40);
+    $("#res").innerHTML = list.length ? list.map((p) => { const inC = S.cart.find((c) => c.a === p.a);
+      return `<div class="res"><div class="info"><span class="brand">${esc(p.brand)}</span><span class="size">${esc(p.size)}</span>${p.spike ? ' <span class="pill p-gray">шип</span>' : ""}<div class="muted small">${esc(p.name)} · остаток <b>${p.qty}</b></div></div>
+       <div class="price">${tg(p.retail)}</div><button class="btn sm ${inC ? "dark" : ""}" data-add="${esc(p.a)}">${inC ? "✓ " + inC.qty : "+ 4 шт"}</button></div>`; }).join("")
+      : `<div class="muted" style="padding:14px 4px">Нет на складе</div>`;
+  };
+  const drawCart = () => {
+    const lines = S.cart.map((c, i) => { const p = S.items[c.a]; return `<div class="cartline"><div class="info"><span class="brand">${esc(p.brand)}</span><b>${esc(p.size)}</b><div class="muted small">${tg(c.price ?? p.retail)} × ${c.qty}${c.qty > p.qty ? ' <span class="down">больше, чем на складе</span>' : ""}</div></div>
+      ${isAdmin() ? `<input class="f" style="width:96px;padding:6px 8px" data-pr="${i}" inputmode="numeric" value="${c.price ?? p.retail}" title="Цена">` : ""}
+      <span class="qtyb"><button data-m="${i}">−</button><b>${c.qty}</b><button data-p="${i}">+</button></span></div>`; }).join("")
+      + S.svc.map((s, i) => `<div class="cartline"><div class="info"><b>${esc(s.name)}</b><div class="muted small">${tg(s.price)} × ${s.qty}</div></div><span class="qtyb"><button data-sm="${i}">−</button><b>${s.qty}</b><button data-sp="${i}">+</button></span></div>`).join("");
+    $("#cart").innerHTML = lines || `<div class="muted small">Добавьте шины и услуги</div>`;
+    const sub = S.cart.reduce((s, c) => s + c.qty * (c.price ?? S.items[c.a].retail), 0) + S.svc.reduce((s, x) => s + x.qty * x.price, 0);
+    const d = Math.min(maxD, Math.max(0, parseFloat(String($("#disc").value).replace(",", ".")) || 0));
+    const disc = Math.round((sub * d) / 100);
+    $("#tot").innerHTML = (disc ? `<span class="muted small" style="font-size:14px;font-weight:500">−${tg(disc)} </span>` : "") + tg(sub - disc);
+    $("#svc").querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", S.svc.some((s) => s.name === S.settings.services[b.dataset.i].name)));
+  };
+  drawRes(); drawCart();
+  $("#q").oninput = (e) => { SALE.q = e.target.value; drawRes(); };
+  $("#res").onclick = (e) => { const b = e.target.closest("[data-add]"); if (!b) return; const p = S.items[b.dataset.add];
+    const c = S.cart.find((x) => x.a === p.a); if (c) S.cart = S.cart.filter((x) => x !== c); else S.cart.push({ a: p.a, qty: Math.min(4, p.qty) }); drawRes(); drawCart(); };
+  $("#svc").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const s = S.settings.services[b.dataset.i];
+    const ex = S.svc.find((x) => x.name === s.name); if (ex) S.svc = S.svc.filter((x) => x !== ex); else S.svc.push({ ...s, qty: 1 }); drawCart(); };
+  $("#cart").onclick = (e) => { const t = e.target.dataset;
+    if (t.m) { const c = S.cart[t.m]; if (--c.qty < 1) S.cart.splice(t.m, 1); }
+    else if (t.p) S.cart[t.p].qty++;
+    else if (t.sm) { const c = S.svc[t.sm]; if (--c.qty < 1) S.svc.splice(t.sm, 1); }
+    else if (t.sp) S.svc[t.sp].qty++; else return;
+    drawRes(); drawCart(); };
+  $("#cart").oninput = (e) => { if (e.target.dataset.pr) { S.cart[e.target.dataset.pr].price = +e.target.value || 0; drawCart(); } };
+  $("#disc").oninput = (e) => { SALE.disc = e.target.value; if (parseFloat(e.target.value) > maxD) toast(`Скидка не больше ${maxD}%`, 1); drawCart(); };
+  for (const [id, k] of [["ph", "phone"], ["cl", "client"], ["car", "car"], ["nt", "note"]]) $("#" + id).oninput = (e) => (SALE[k] = e.target.value);
+  document.querySelectorAll("[data-k]").forEach((g) => (g.onclick = (e) => { const c = e.target.closest(".chip"); if (!c) return; SALE[g.dataset.k] = c.textContent; g.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); }));
+  $("#go").onclick = async () => {
+    const btn = $("#go"); btn.disabled = true;
+    try {
+      const d = await api("sale", { items: S.cart.map((c) => ({ a: c.a, qty: c.qty, price: c.price })), services: S.svc.map((s) => ({ name: s.name, qty: s.qty })),
+        discountPct: parseFloat(String(SALE.disc).replace(",", ".")) || 0, channel: SALE.channel, pay: SALE.pay, client: SALE.client, phone: SALE.phone, car: SALE.car, note: SALE.note });
+      S.cart = []; S.svc = []; Object.assign(SALE, { q: "", disc: 0, client: "", phone: "", car: "", note: "" });
+      await loadCatalog(); delete S.logs[thisMonth()];
+      toast("Продажа проведена: " + tg(d.op.total)); VIEWS.sell();
+    } catch (e) { toast(e.message, 1); btn.disabled = false; }
+  };
+};
+
+// ---------- Приход из Excel ----------
+const RC = { rows: null, file: "", mode: "add", supplier: "", doc: "", page: 1, onlyDiff: false, q: "", prices: true };
+function parseSheet(ws) {
+  const A = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+  let h = -1, col = {};
+  for (let i = 0; i < Math.min(30, A.length); i++) {
+    const r = (A[i] || []).map((x) => String(x ?? "").trim().toLowerCase());
+    if (r.some((x) => /артикул/.test(x)) && r.some((x) => /номенклатур|наименован/.test(x))) {
+      h = i;
+      r.forEach((x, j) => {
+        if (/артикул/.test(x)) col.a ??= j; else if (/бренд|производ/.test(x)) col.brand ??= j; else if (/радиус/.test(x)) col.radius ??= j;
+        else if (/номенклатур|наименован/.test(x)) col.name ??= j; else if (/^usd$|\$/.test(x)) col.usd ??= j;
+        else if (/kaspi|каспи/.test(x)) col.kaspi ??= j; else if (/retail|розниц/.test(x)) col.retail ??= j;
+        else if (/^kzt$|закуп|^цена$/.test(x)) col.cost ??= j; else if (/налич|кол-?во|количеств|остат/.test(x)) col.qty ??= j;
+      });
+      break;
+    }
   }
-  for(const r of m.values())r.avg=r.inQ?r.inSum/r.inQ:0;
-  return m;
-}
-function status(p,r){if(r.stock<=0)return['out','Нет в наличии'];if(p.min&&r.stock<=p.min)return['low','Заканчивается'];return['ok','В наличии']}
-
-/* ---------- шапка ---------- */
-function kpis(st){
-  let pcs=0,val=0,low=0;
-  for(const [id,p] of S.products){const r=st.get(id);pcs+=Math.max(r.stock,0);val+=Math.max(r.stock,0)*r.avg;if(status(p,r)[0]!=='ok')low++}
-  $('#kpis').innerHTML=`<div class="kpi"><span>Позиций в каталоге</span><strong>${fmt(S.products.size)}</strong></div><div class="kpi"><span>Шин на складе, шт</span><strong>${fmt(pcs)}</strong></div><div class="kpi"><span>Склад по закупке</span><strong>${money(val)}</strong></div><div class="kpi${low?' alert':''}"><span>Нет или заканчивается</span><strong>${fmt(low)}</strong></div>`;
-}
-
-/* ---------- остатки ---------- */
-function vStock(st){
-  const q=ui.q.toLowerCase();
-  let rows=[...S.products].map(([id,p])=>({id,p,r:st.get(id),s:status(p,st.get(id))}))
-    .filter(x=>!q||[x.p.brand,x.p.model,x.p.size,x.p.sku,x.p.season,x.p.cat].join(' ').toLowerCase().includes(q))
-    .filter(x=>ui.filter==='all'||(ui.filter==='low'?x.s[0]!=='ok':ui.filter==='out'?x.s[0]==='out':x.s[0]!=='out'))
-    .sort((a,b)=>(a.p.size||'').localeCompare(b.p.size||'')||label(a.p).localeCompare(label(b.p)));
-  const tot=rows.reduce((s,x)=>(s.q+=Math.max(x.r.stock,0),s.v+=Math.max(x.r.stock,0)*x.r.avg,s),{q:0,v:0});
-  const seg=[['all','Все'],['have','В наличии'],['low','Мало и нет'],['out','Нет']].map(([k,t])=>`<button data-f="${k}" class="${ui.filter===k?'on':''}">${t}</button>`).join('');
-  return `<section><h2>Остатки на сегодня</h2><p class="lead">Нажмите на строку: откроется карточка шины со всеми движениями.</p>
-  <div class="bar"><label style="flex:1 1 240px">Поиск<input id="q" value="${esc(ui.q)}" placeholder="Бренд, модель, размер 315/80…"></label><div class="seg" id="seg">${seg}</div><button class="ghost" id="csvStock">Скачать в Excel</button></div>
-  ${!S.products.size?`<div class="empty">Склад пока пуст. Загрузите накладную завода на вкладке <a href="#import">Приход из Excel</a> или добавьте шины в <a href="#catalog">каталог</a>. Как всё устроено, смотрите в <a href="#help">инструкции</a>.</div>`:!rows.length?`<div class="empty">Ничего не найдено.</div>`:
-  `<table class="stack"><thead><tr><th>Шина</th><th>Размер</th><th>Сезон</th><th class="n">Остаток, шт</th><th class="n">Мин.</th><th class="n">Ср. закуп</th><th class="n">Цена продажи</th><th class="n">Сумма по закупке</th><th>Статус</th></tr></thead><tbody>
-  ${rows.map(x=>`<tr class="click" data-p="${esc(x.id)}"><td><div class="t1">${esc(label(x.p))}</div>${x.p.sku?`<div class="t2">${esc(x.p.sku)}</div>`:''}</td><td>${esc(x.p.size)}</td><td>${esc(x.p.season)}</td><td class="n t1">${fmt(x.r.stock)}</td><td class="n">${x.p.min?fmt(x.p.min):''}</td><td class="n">${x.r.avg?money(x.r.avg):''}</td><td class="n">${x.p.price?money(x.p.price):''}</td><td class="n">${money(Math.max(x.r.stock,0)*x.r.avg)}</td><td><span class="chip ${x.s[0]}">${x.s[1]}</span></td></tr>`).join('')}
-  </tbody><tfoot><tr><td>Итого</td><td></td><td></td><td class="n">${fmt(tot.q)}</td><td></td><td></td><td></td><td class="n">${money(tot.v)}</td><td></td></tr></tfoot></table>`}</section>`;
-}
-
-/* ---------- документ: приход / расход / списание ---------- */
-function newDraft(kind,st){
-  const n=S.docs.filter(d=>d.kind===kind).length+1;
-  return {kind,date:today(),no:KIND[kind].p+'-'+String(n).padStart(4,'0'),party:'',note:'',lines:[{pid:'',qty:'',price:''}]};
-}
-function defPrice(kind,pid,st){const p=S.products.get(pid),r=st.get(pid);if(!p||!r)return'';if(kind==='in')return r.last||'';if(kind==='out')return p.price||'';return Math.round(r.avg)||''}
-function hintFor(kind,d,l,st){const r=st.get(l.pid);
-  if(!r)return l.find&&l.find.trim()?{t:'Шина с таким артикулом не найдена. Проверьте артикул или выберите шину из списка.',bad:1}:{t:''};
-  const p=S.products.get(l.pid),nm=[p.sku,label(p),p.size,p.season].filter(Boolean).join(' · ')+'\n';
-  if(kind==='in')return{t:nm+`Сейчас на складе ${fmt(r.stock)} шт, станет ${fmt(r.stock+num(l.qty))}`};
-  const need=d.lines.reduce((s,x)=>s+(x.pid===l.pid?num(x.qty):0),0),left=r.stock-need;
-  return left<0?{t:nm+`На складе только ${fmt(r.stock)} шт: не хватает ${fmt(-left)}`,bad:1}:{t:nm+`На складе ${fmt(r.stock)} шт → останется ${fmt(left)}`}}
-const totText=d=>`Итого: ${fmt(d.lines.reduce((s,l)=>s+num(l.qty),0))} шт · <strong>${money(d.lines.reduce((s,l)=>s+num(l.qty)*num(l.price),0))}</strong>`;
-function refreshDoc(kind){const d=draft[kind],st=calc();
-  for(const el of document.querySelectorAll('#lines .line')){const l=d.lines[+el.dataset.i];el.querySelector('.sum').textContent=money(num(l.qty)*num(l.price));const h=hintFor(kind,d,l,st),he=el.querySelector('.hint');he.textContent=h.t;he.classList.toggle('bad',!!h.bad)}
-  $('#tot').innerHTML=totText(d)}
-const flat=x=>String(x||'').toLowerCase().replace(/[\s\/\-.,()]+/g,'');
-function optsHtml(kind,find,pid,st){
-  const q=flat(find);
-  let list=[...S.products].filter(([id,p])=>id===pid||((kind==='in'||st.get(id).stock>0)&&(!q||flat([p.sku,p.brand,p.model,p.size].join(' ')).includes(q)||flat(p.size+p.brand+p.model).includes(q))));
-  list.sort((a,b)=>(a[1].size||'').localeCompare(b[1].size||'')||label(a[1]).localeCompare(label(b[1])));
-  const more=list.length>200?list.length-200:0;list=list.slice(0,200);
-  return `<option value="">${list.length?(q?'Найдено: '+(list.length+more)+'. Выберите…':'Выберите шину…'):'Ничего не найдено'}</option>`+list.map(([id,p])=>`<option value="${esc(id)}"${id===pid?' selected':''}>${esc(p.size)} · ${esc(label(p))}${p.sku?' · '+esc(p.sku):''} (ост. ${fmt(st.get(id).stock)})</option>`).join('')+(more?`<option disabled>…ещё ${more}, уточните поиск</option>`:'');
-}
-const digits=x=>String(x||'').replace(/\D/g,'');
-function findTires(kind,q,st){
-  const fq=flat(q),dq=digits(q),onlyDig=/^[\d\s\/rR.,-]+$/.test(q.trim())&&dq.length>=3;
-  if(!fq)return[];
-  const out=[];
-  for(const [id,p] of S.products){if(kind!=='in'&&!(st.get(id)?.stock>0))continue;
-    const sk=flat(p.sku);let sc=0;
-    if(sk&&sk===fq)sc=100;else if(sk&&sk.startsWith(fq))sc=50;
-    else if(onlyDig&&digits(p.size).startsWith(dq))sc=30;
-    else{const hay=flat([p.size,p.brand,p.model,p.sku,p.season].join(' ')),hay2=flat(p.size+p.brand+p.model);
-      const words=String(q).toLowerCase().split(/\s+/).map(flat).filter(Boolean);
-      if(hay2.includes(fq)||hay.includes(fq)||words.every(w=>/^\d{4,}$/.test(w)?digits(p.size).startsWith(w):hay.includes(w)))sc=10}
-    if(sc)out.push([sc,id,p])}
-  return out.sort((a,b)=>b[0]-a[0]||(a[2].size||'').localeCompare(b[2].size||'')||label(a[2]).localeCompare(label(b[2]))).map(x=>x[1]);
-}
-function pickBtn(id,st,best){const p=S.products.get(id);return `<button type="button" class="pickb${best?' best':''}" data-pick="${esc(id)}"><b>${esc(p.size)}</b> ${esc(label(p))}<small>${p.sku?esc(p.sku)+' · ':''}${esc(p.season||'')} · на складе ${fmt(st.get(id).stock)} шт</small></button>`}
-function resHtml(kind,l,st){
-  if(l.scan)return `<div class="scan">${esc(l.scan)}</div>`;
-  const note=l.note?`<div class="scan${l.noteBad?' bad':''}">${esc(l.note)}</div>`:'';
-  const ids=l.cands||findTires(kind,l.find||'',st);
-  if(!l.cands&&!(l.find||'').trim())return note;
-  if(!ids.length)return note+`<div class="scan bad">${kind==='in'?'Ничего не найдено.':'Ничего не найдено среди шин в наличии.'} Проверьте артикул или размер.</div>`;
-  const more=ids.length>8?ids.length-8:0;
-  return note+ids.slice(0,8).map((id,j)=>pickBtn(id,st,l.cands&&j===0)).join('')+(more?`<div class="scan">Ещё ${more}. Уточните: допишите бренд или модель, например «235/55R19 yoko».</div>`:'');
-}
-function vDoc(kind,st){
-  const K=KIND[kind];const d=draft[kind]||(draft[kind]=newDraft(kind,st));
-  if(!S.products.size)return `<section><h2>${K.t}</h2><div class="empty">Сначала добавьте шины в <a href="#catalog">каталог</a>.</div></section>`;
-  const opts=[...S.products].sort((a,b)=>(a[1].size||'').localeCompare(b[1].size||'')||label(a[1]).localeCompare(label(b[1])));
-  const need=new Map();for(const l of d.lines)if(l.pid)need.set(l.pid,(need.get(l.pid)||0)+num(l.qty));
-  let total=0;
-  const lines=d.lines.map((l,i)=>{const s=num(l.qty)*num(l.price);total+=s;const h=hintFor(kind,d,l,st);const hint=`<div class="hint${h.bad?' bad':''}">${h.t}</div>`;
-    return `<div class="line" data-i="${i}"><div class="findrow"><label class="find">Артикул или размер<input data-k="find" value="${esc(l.find||'')}" placeholder="R8185 или 235/55R19" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search"></label><button type="button" class="ghost cam" data-cam="${i}" aria-label="Найти по фото этикетки"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Фото</span></button></div>
-    <div class="chosen"${l.pid?'':' hidden'}>${hint}<button type="button" class="linkb" data-unpick="${i}">Другая шина</button></div><div class="res"${l.pid?' hidden':''}>${l.pid?'':resHtml(kind,l,st)}</div>
-    <label>Кол-во, шт<input data-k="qty" inputmode="numeric" value="${esc(l.qty)}"></label><label>${kind==='in'?'Цена закупа':kind==='out'?'Цена продажи':'Оценка, ₸'}<input data-k="price" inputmode="decimal" value="${esc(l.price)}"></label>
-    <div class="sum">${money(s)}</div><button class="x" data-del="${i}" aria-label="Убрать строку">×</button></div>`}).join('');
-  return `<section><h2>${K.t} шин</h2><p class="lead">${kind==='in'?'Поступление от поставщика: остаток увеличится.':kind==='out'?'Продажа или отгрузка клиенту: остаток уменьшится. Больше, чем есть на складе, провести нельзя.':'Брак, порезы, недостача при инвентаризации: остаток уменьшится.'}</p>
-  <div id="dmsg">${flash()}</div><div class="card"><div class="lines" id="lines" style="margin-top:0">${lines}</div><button class="ghost" id="addLine">+ Ещё шина в эту ${kind==='out'?'продажу':'операцию'}</button>
-  <div class="grid" style="margin-top:16px"><label style="grid-column:span 2">${K.party}<input id="d_party" value="${esc(d.party)}" placeholder="${kind==='in'?'ТОО «Поставщик»':kind==='out'?'Необязательно':'Брак, грыжа, недостача…'}"></label><label>Дата<input type="date" id="d_date" value="${esc(d.date)}"></label><label>Номер (ставится сам)<input id="d_no" value="${esc(d.no)}"></label></div>
-  <label style="margin-top:14px">Примечание<input id="d_note" value="${esc(d.note)}"></label>
-  <div class="total" style="margin-top:16px"><div id="tot">${totText(d)}</div><div style="display:flex;gap:8px"><button class="ghost" id="clr">Очистить</button><button id="save"${canWrite?'':' disabled'}>Провести ${K.t.toLowerCase()}</button></div></div></div></section>`;
-}
-async function saveDoc(kind){
-  const d=draft[kind],st=calc(),msg=$('#dmsg');
-  const lines=d.lines.filter(l=>l.pid&&num(l.qty)>0).map(l=>({pid:l.pid,qty:Math.round(num(l.qty)),price:num(l.price)}));
-  const bad=t=>{ui.flash='';msg.innerHTML=`<div class="msg bad">${esc(t)}</div>`;msg.scrollIntoView({block:'nearest'})};
-  if(!lines.length)return bad('Добавьте хотя бы одну шину с количеством больше нуля.');
-  if(!d.date)return bad('Укажите дату.');
-  if(kind!=='in'){const need=new Map();for(const l of lines)need.set(l.pid,(need.get(l.pid)||0)+l.qty);
-    for(const [pid,q] of need){const s=st.get(pid).stock;if(q>s)return bad(`«${label(S.products.get(pid))}»: на складе ${s} шт, а в документе ${q}.`)}}
-  if(!db)return bad('Нет связи с базой: документ не сохранён.');
-  $('#save').disabled=true;
-  try{await db.collection('docs').doc().set({kind,date:d.date,no:d.no.trim()||nextNo(kind),party:d.party.trim(),note:d.note.trim(),lines,created:new Date().toISOString()});
-    draft[kind]=null;const st2=calc();ui.flash=`${KIND[kind].t} проведён. `+lines.map(l=>{const p=S.products.get(l.pid);return `${p?.sku||''} ${label(p)} ${p?.size||''}: ${kind==='in'?'+':'−'}${l.qty} шт, на складе теперь ${fmt(st2.get(l.pid)?.stock??0)} шт.`}).join(' ');render();focusFind();
-  }catch(e){bad(e.code==='quota_exceeded'?'База заполнена: удалите старые документы или сделайте архив.':'Не удалось сохранить: '+(e.message||e.code));$('#save').disabled=false}
-}
-
-function choose(kind,i,id,focusQty){const d=draft[kind],l=d.lines[i],st=calc(),p=S.products.get(id);if(!p)return;
-  l.pid=id;l.find=p.sku||l.find;l.cands=null;l.note='';l.scan='';if(!num(l.price))l.price=defPrice(kind,id,st);if(!l.qty)l.qty='1';
-  render();const q=document.querySelectorAll('#lines [data-k=qty]')[i];if(q&&focusQty!==false){q.focus();q.select()}}
-
-/* ---------- поиск по фото этикетки (фото не сохраняется) ---------- */
-let camLine=0,ocrWorker=null;
-const loadScript=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no(new Error('Не удалось загрузить модуль распознавания. Проверьте интернет.'));document.head.append(sc)});
-async function readBarcode(img){
-  try{if('BarcodeDetector' in window){const r=await new BarcodeDetector().detect(img);if(r[0])return r[0].rawValue}}catch(e){}
-  try{await loadScript('/ocr/zxing.min.js');const r=new ZXing.BrowserMultiFormatReader();return (await r.decodeFromImageElement(img)).getText()}catch(e){return ''}
-}
-function canvasFor(img,rot,bin){const sc=Math.min(2,2000/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.round(img.naturalWidth*sc),H=Math.round(img.naturalHeight*sc);
-  const c=document.createElement('canvas'),sw=rot%180?H:W,sh=rot%180?W:H;c.width=sw;c.height=sh;const x=c.getContext('2d');
-  x.translate(sw/2,sh/2);x.rotate(rot*Math.PI/180);x.drawImage(img,-W/2,-H/2,W,H);
-  if(bin){const d=x.getImageData(0,0,sw,sh),a=d.data;for(let k=0;k<a.length;k+=4){const g=.3*a[k]+.59*a[k+1]+.11*a[k+2],q=g>140?255:0;a[k]=a[k+1]=a[k+2]=q}x.putImageData(d,0,0)}
-  return c}
-function sizeIn(text){const t=String(text).toUpperCase().replace(/[|]/g,'/');const m=t.match(SIZE_RE);return m?normSize(m[0]):''}
-function scoreTire(p,tf){let sc=0;for(const w of [p.brand,...String(p.model||'').split(/\s+/)]){const f=flat(w);if(f.length<3)continue;if(tf.includes(f))sc+=2;else if(f.length>=5&&tf.includes(f.slice(0,4)))sc+=1}return sc}
-async function scanLabel(file){
-  const kind=view();if(!KIND[kind])return;const i=camLine,d=draft[kind],l=d.lines[i];if(!l)return;
-  const say=t=>{l.scan=t;const r=document.querySelectorAll('#lines .res')[i];if(r){r.hidden=false;r.innerHTML=resHtml(kind,l,calc())}};
-  l.pid='';l.cands=null;l.note='';render();say('Читаю этикетку…');
-  const url=URL.createObjectURL(file);const img=new Image();
-  try{img.src=url;await img.decode();
-    const code=await readBarcode(img);
-    if(code){const hit=[...S.products].find(([id,p])=>p.sku&&flat(p.sku)===flat(code));if(hit){l.scan='';choose(kind,i,hit[0]);return}}
-    say('Распознаю текст на этикетке… Первый раз загрузка занимает до минуты.');
-    await loadScript('/ocr/tesseract.min.js');
-    if(!ocrWorker){ocrWorker=await Tesseract.createWorker('eng',1,{workerPath:'/ocr/worker.min.js',corePath:'/ocr/',langPath:'/ocr/',gzip:true});await ocrWorker.setParameters({tessedit_pageseg_mode:'11'})}
-    const tries=[[0,1],[90,1],[270,1],[180,1],[0,0],[90,0],[270,0]];let size='',text='';
-    for(let k=0;k<tries.length&&!size;k++){say(`Распознаю текст на этикетке… ${k+1} из ${tries.length}`);const r=await ocrWorker.recognize(canvasFor(img,...tries[k]));text=r.data.text;size=sizeIn(text)}
-    l.scan='';
-    if(!size){l.note='Не получилось прочитать размер. Сфотографируйте этикетку ближе, ровно и без бликов, или введите артикул или размер вручную.';l.noteBad=true;render();return}
-    const st=calc(),tf=flat(text);
-    const ids=[...S.products].filter(([id,p])=>normSize(p.size)===size&&(kind==='in'||st.get(id).stock>0)).map(([id,p])=>[scoreTire(p,tf),id]).sort((a,b)=>b[0]-a[0]);
-    l.find=size;
-    if(!ids.length){l.note=`С этикетки прочитан размер ${size}, но такой шины ${kind==='in'?'нет в каталоге':'нет в наличии'}.`;l.noteBad=true;render();return}
-    if(ids.length===1||(ids[0][0]>=2&&ids[0][0]>ids[1][0])){choose(kind,i,ids[0][1]);return}
-    l.cands=ids.map(x=>x[1]);l.note=`С этикетки прочитан размер ${size}. Выберите шину:`;l.noteBad=false;render();
-  }catch(e){l.scan='';l.note='Не получилось обработать фото: '+(e.message||e);l.noteBad=true;render()}
-  finally{URL.revokeObjectURL(url);img.src=''}
-}
-
-/* ---------- журнал ---------- */
-function vJournal(){
-  const list=sortedDocs().reverse().filter(d=>(!ui.from||d.date>=ui.from)&&(!ui.to||d.date<=ui.to));
-  return `<section><h2>Журнал документов</h2><p class="lead">Все приходы, расходы и списания, новые сверху. Ошибочный документ можно удалить: остатки пересчитаются.</p>
-  <div class="bar"><label>С<input type="date" id="jf" value="${esc(ui.from)}"></label><label>По<input type="date" id="jt" value="${esc(ui.to)}"></label></div>
-  ${!list.length?'<div class="empty">Документов пока нет.</div>':`<table class="stack"><thead><tr><th>Дата</th><th>Документ</th><th>Контрагент</th><th>Шины</th><th class="n">Шт</th><th class="n">Сумма</th><th></th></tr></thead><tbody>
-  ${list.map(d=>`<tr><td>${ruDate(d.date)}</td><td><span class="t1 ${KIND[d.kind].cls}">${KIND[d.kind].t}</span> <span class="t2">${esc(d.no)}</span></td><td>${esc(d.party)}${d.note?`<div class="t2">${esc(d.note)}</div>`:''}</td><td>${d.lines.map(l=>`<div>${esc(S.products.get(l.pid)?.size||'')} ${esc(label(S.products.get(l.pid)))} × ${fmt(l.qty)}</div>`).join('')}</td><td class="n">${fmt(d.lines.reduce((s,l)=>s+l.qty,0))}</td><td class="n">${money(d.lines.reduce((s,l)=>s+l.qty*l.price,0))}</td><td class="n"><button class="danger" data-deldoc="${esc(d.id)}"${canWrite?'':' disabled'}>Удалить</button></td></tr>`).join('')}</tbody></table>`}</section>`;
-}
-
-/* ---------- отчёт ---------- */
-function monthStart(){const d=new Date();return ds(new Date(d.getFullYear(),d.getMonth(),1))}
-function report(){
-  const f=ui.from||monthStart(),t=ui.to||today(),st=calc(),m=new Map();
-  const row=pid=>m.get(pid)||m.set(pid,{open:0,inQ:0,inS:0,outQ:0,outS:0,woQ:0,close:0}).get(pid);
-  for(const d of sortedDocs())for(const l of d.lines){const r=row(l.pid),sg=KIND[d.kind].sign*l.qty;
-    if(d.date<f)r.open+=sg;else if(d.date<=t){if(d.kind==='in'){r.inQ+=l.qty;r.inS+=l.qty*l.price}else if(d.kind==='out'){r.outQ+=l.qty;r.outS+=l.qty*l.price}else r.woQ+=l.qty}
-    if(d.date<=t)r.close+=sg}
-  const rows=[...m].filter(([,r])=>r.open||r.inQ||r.outQ||r.woQ||r.close).map(([pid,r])=>{const avg=st.get(pid)?.avg||0;return{pid,p:S.products.get(pid),...r,cost:r.outQ*avg}})
-    .sort((a,b)=>(a.p?.size||'').localeCompare(b.p?.size||''));
-  return{f,t,rows};
-}
-function vReport(){
-  const {f,t,rows}=report();const T=rows.reduce((s,r)=>{for(const k of['open','inQ','inS','outQ','outS','woQ','close','cost'])s[k]+=r[k];return s},{open:0,inQ:0,inS:0,outQ:0,outS:0,woQ:0,close:0,cost:0});
-  return `<section><h2>Оборотная ведомость</h2><p class="lead">Остаток на начало, приход, расход, списание и остаток на конец периода по каждой шине.</p>
-  <div class="bar"><label>С<input type="date" id="rf" value="${esc(f)}"></label><label>По<input type="date" id="rt" value="${esc(t)}"></label><button class="ghost" id="csvRep">Скачать в Excel</button></div>
-  <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 18px"><div class="kpi"><span>Закуплено</span><strong>${money(T.inS)}</strong></div><div class="kpi"><span>Продано</span><strong>${money(T.outS)}</strong></div><div class="kpi"><span>Себестоимость продаж</span><strong>${money(T.cost)}</strong></div><div class="kpi"><span>Валовая прибыль</span><strong>${money(T.outS-T.cost)}</strong></div></div>
-  ${!rows.length?'<div class="empty">За этот период движений нет.</div>':`<div class="scroll"><table><thead><tr><th>Шина</th><th class="n">Нач. остаток</th><th class="n">Приход</th><th class="n">Расход</th><th class="n">Списано</th><th class="n">Кон. остаток</th><th class="n">Продажи, ₸</th><th class="n">Прибыль, ₸</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td><div class="t1">${esc(label(r.p))}</div><div class="t2">${esc(r.p?.size)}</div></td><td class="n">${fmt(r.open)}</td><td class="n k-in">${r.inQ?'+'+fmt(r.inQ):''}</td><td class="n k-out">${r.outQ?'−'+fmt(r.outQ):''}</td><td class="n k-wo">${r.woQ?'−'+fmt(r.woQ):''}</td><td class="n t1">${fmt(r.close)}</td><td class="n">${r.outS?money(r.outS):''}</td><td class="n">${r.outQ?money(r.outS-r.cost):''}</td></tr>`).join('')}
-  </tbody><tfoot><tr><td>Итого, шт</td><td class="n">${fmt(T.open)}</td><td class="n">${fmt(T.inQ)}</td><td class="n">${fmt(T.outQ)}</td><td class="n">${fmt(T.woQ)}</td><td class="n">${fmt(T.close)}</td><td class="n">${money(T.outS)}</td><td class="n">${money(T.outS-T.cost)}</td></tr></tfoot></table></div>`}
-  <p class="note">Себестоимость считается по средней цене закупа каждой шины за всё время.</p></section>`;
-}
-
-/* ---------- каталог ---------- */
-let editId=null;
-function vCatalog(st){
-  const p=ui.pf||(editId?S.products.get(editId)||{}:{});
-  const list=[...S.products].sort((a,b)=>(a[1].size||'').localeCompare(b[1].size||''));
-  return `<section><h2>Каталог шин</h2><p class="lead">Каждая позиция: бренд, модель и размер. Мин. остаток нужен для пометки «Заканчивается».</p><div id="cmsg">${flash()}</div>
-  <form class="card" id="pform"><div class="grid">
-  <label>Бренд<input name="brand" required value="${esc(p.brand)}" placeholder="Michelin"></label><label>Модель<input name="model" value="${esc(p.model)}" placeholder="X Multi D"></label>
-  <label>Размер<input name="size" required value="${esc(p.size)}" placeholder="315/80 R22.5"></label>
-  <label>Сезон<select name="season">${SEASONS.map(s=>`<option${s===p.season?' selected':''}>${s}</option>`).join('')}</select></label>
-  <label>Категория<select name="cat">${CATS.map(s=>`<option${s===p.cat?' selected':''}>${s}</option>`).join('')}</select></label>
-  <label>Артикул<input name="sku" value="${esc(p.sku)}"></label><label>Мин. остаток, шт<input name="min" inputmode="numeric" value="${esc(p.min??'')}"></label><label>Цена продажи, ₸<input name="price" inputmode="decimal" value="${esc(p.price??'')}"></label>
-  </div><div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button${canWrite?'':' disabled'}>${editId?'Сохранить изменения':'Добавить в каталог'}</button>${editId?'<button type="button" class="ghost" id="cancelEdit">Отмена</button>':''}</div></form>
-  ${list.length?`<table class="stack" style="margin-top:20px"><thead><tr><th>Шина</th><th>Размер</th><th>Сезон</th><th>Категория</th><th class="n">Остаток</th><th class="n">Цена</th><th></th></tr></thead><tbody>
-  ${list.map(([id,p])=>`<tr><td class="t1">${esc(label(p))}</td><td>${esc(p.size)}</td><td>${esc(p.season)}</td><td>${esc(p.cat)}</td><td class="n">${fmt(st.get(id).stock)}</td><td class="n">${p.price?money(p.price):''}</td><td class="n"><button class="ghost" data-edit="${esc(id)}">Изменить</button></td></tr>`).join('')}</tbody></table>`:''}</section>`;
-}
-
-/* ---------- карточка шины ---------- */
-function openCard(pid){
-  const p=S.products.get(pid),st=calc(),r=st.get(pid);let bal=0;
-  const mv=[];for(const d of sortedDocs())for(const l of d.lines)if(l.pid===pid){bal+=KIND[d.kind].sign*l.qty;mv.push({d,l,bal})}
-  const used=mv.length>0;
-  $('#modal').innerHTML=`<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="Карточка шины"><header><div><h2>${esc(label(p))}</h2><div class="t2">${esc(p.size)} · ${esc(p.season)} · ${esc(p.cat)}${p.sku?' · '+esc(p.sku):''}</div></div><button class="x" id="cls" aria-label="Закрыть">×</button></header>
-  <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 16px"><div class="kpi"><span>Остаток</span><strong>${fmt(r.stock)} шт</strong></div><div class="kpi"><span>Ср. закуп</span><strong>${money(r.avg)}</strong></div><div class="kpi"><span>Цена продажи</span><strong>${p.price?money(p.price):'—'}</strong></div></div>
-  ${used?`<table class="stack"><thead><tr><th>Дата</th><th>Документ</th><th>Контрагент</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Остаток</th></tr></thead><tbody>${mv.reverse().map(x=>`<tr><td>${ruDate(x.d.date)}</td><td class="${KIND[x.d.kind].cls}">${KIND[x.d.kind].t} ${esc(x.d.no)}</td><td>${esc(x.d.party)}</td><td class="n">${KIND[x.d.kind].sign>0?'+':'−'}${fmt(x.l.qty)}</td><td class="n">${money(x.l.price)}</td><td class="n t1">${fmt(x.bal)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Движений ещё не было.</div>'}
-  <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">${r.stock>0&&canWrite?'<button id="cSell">Продать</button><button class="ghost" id="cWo">Списать</button>':''}<button class="ghost" id="cEdit">Изменить карточку</button>${used?'':`<button class="danger" id="cDel"${canWrite?'':' disabled'}>Удалить из каталога</button>`}</div></div></div>`;
-  const close=()=>$('#modal').innerHTML='';
-  $('#cls').onclick=close;$('#ov').onclick=e=>{if(e.target.id==='ov')close()};
-  const toDoc=k=>{close();const d=draft[k]||(draft[k]=newDraft(k,st));const line={pid,qty:'1',price:defPrice(k,pid,st),find:''};const e=d.lines.findIndex(l=>!l.pid);if(e>=0)d.lines[e]=line;else d.lines.push(line);ui.flash='';if(location.hash==='#'+k)render();else location.hash='#'+k};
-  if($('#cSell')){$('#cSell').onclick=()=>toDoc('out');$('#cWo').onclick=()=>toDoc('wo')}
-  $('#cEdit').onclick=()=>{close();editId=pid;ui.pf=null;location.hash='#catalog';render()};
-  if($('#cDel'))$('#cDel').onclick=async()=>{try{await db.doc('products/'+pid).delete();close()}catch(e){$('#cDel').textContent='Не удалось удалить'}};
-}
-function ask(text,ok){
-  $('#modal').innerHTML=`<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" style="width:min(440px,100%)"><p style="margin:0 0 18px">${esc(text)}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="ghost" id="no">Отмена</button><button class="danger" id="yes">Удалить</button></div></div></div>`;
-  $('#no').onclick=()=>$('#modal').innerHTML='';$('#yes').onclick=async()=>{$('#yes').disabled=true;await ok();$('#modal').innerHTML=''};
-}
-
-/* ---------- выгрузка ---------- */
-async function csv(name,rows){
-  const txt='﻿'+rows.map(r=>r.map(v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
-  const dl=await claude.use('downloads');
-  if(!dl){return}
-  try{await dl.save({filename:name,data:new Blob([txt],{type:'text/csv'})})}catch(e){}
-}
-
-
-/* ---------- приход из Excel ---------- */
-const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const nextNo=kind=>KIND[kind].p+'-'+String(S.docs.filter(d=>d.kind===kind).length+1).padStart(4,'0');
-const FIELDS=[['brand','Бренд'],['model','Модель / наименование'],['size','Размер'],['qty','Количество, шт'],['price','Цена закупа за 1 шт'],['season','Сезон'],['sku','Артикул']];
-const GUESS={brand:[/бренд|марка|производ|brand|manufact/i],model:[/модел|наимен|номенкл|товар|model|name|описан/i],size:[/размер|типораз|size/i],qty:[/остат|наличи|stock/i,/кол|qty|quant|шт/i],price:[/тенге|тг\b|kzt|₸/i,/цена|price/i],season:[/сезон|season/i],sku:[/артик|код|sku|article/i]};
-const isH=(c,k)=>typeof c==='string'&&GUESS[k].some(re=>re.test(c));
-const SIZE_RE=/\d{3}\s?\/\s?\d{2}\s?Z?R\s?\d{2}(?:[.,]\d)?C?|\d{2}(?:[.,]\d{1,2})?\s?R\s?\d{2}(?:[.,]\d)?|\d{2}[.,]\d{1,2}\s?-\s?\d{2}/i;
-const normSize=x=>String(x||'').toUpperCase().replace(/\s+/g,'').replace(',','.').replace(/(\d)(Z?R)(\d)/,'$1 $2$3');
-const keyOf=(b,m,z)=>[b,m,normSize(z)].map(x=>String(x||'').toLowerCase().replace(/\s+/g,'')).join('|');
-let imp=null;
-function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='/xlsx.full.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('Не удалось загрузить модуль Excel. Проверьте интернет.'));document.head.append(sc)})}
-async function readFile(f){
-  ui.flash='';imp={busy:true};render();
-  try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
-    imp={wb,file:f.name,sheet:wb.SheetNames[0],date:today(),no:nextNo('in'),party:'',defBrand:'',season:'Лето',cat:'Легковые',onlyCat:false};pickSheet()}
-  catch(e){imp={err:'Не получилось прочитать файл: '+(e.message||e)}}
-  render();
-}
-function pickSheet(){
-  const rows=XLSX.utils.sheet_to_json(imp.wb.Sheets[imp.sheet],{header:1,defval:'',raw:true}).filter(r=>r.some(c=>String(c).trim()!==''));
-  imp.rows=rows;let best=0,bi=0;
-  for(let i=0;i<Math.min(20,rows.length);i++){const sc=Object.keys(GUESS).filter(k=>rows[i].some(c=>isH(c,k))).length;if(sc>best){best=sc;bi=i}}
-  imp.h=bi;pickSheetHeader();
-}
-function seasonOf(v){const x=String(v||'').toLowerCase();return /всесез|all.?season|m\+s/.test(x)?'Всесезон':/зим|winter/.test(x)?'Зима':/лет|summer/.test(x)?'Лето':''}
-function impLines(){
-  const known=new Map();for(const [id,p] of S.products){known.set(keyOf(p.brand,p.model,p.size),id);if(p.sku)known.set('sku:'+String(p.sku).trim().toLowerCase(),id)}
-  const out=[],skip=[];let n=0;
-  for(const r of imp.rows.slice(imp.h+1)){n++;
-    const g=k=>imp.map[k]>=0?String(r[imp.map[k]]??'').trim():'';
-    if(/итого|всего|total/i.test(g('model')+' '+g('size')+' '+g('brand')))continue;
-    let model=g('model'),size=g('size'),brand=g('brand')||imp.defBrand.trim();
-    if(size){const m=size.match(SIZE_RE);if(m&&m[0].length<size.length){model=(model+' '+size.replace(m[0],' ')).trim();size=m[0]}}
-    if(!size){const m=model.match(SIZE_RE);if(m){size=m[0];model=model.replace(m[0],' ')}}
-    let sea=seasonOf(g('season'))||seasonOf(brand)||seasonOf(model);
-    const SEA=/\(?\s*(всесезонн?\S*|зимн?\S*|зима|летн?\S*|лето)\s*\)?/ig;
-    brand=brand.replace(SEA,' ').replace(/\s{2,}/g,' ').trim();model=model.replace(SEA,' ');
-    if(brand)model=model.replace(new RegExp('(^|\\s)'+brand.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=\\s|$)','ig'),' ');
-    model=model.replace(/\s{2,}/g,' ').trim().replace(/^[-–—,;:\s]+/,'');
-    if(!brand&&model){const w=model.split(/\s+/);brand=w.shift();model=w.join(' ')}
-    const qty=Math.round(num(g('qty')));
-    if(!brand&&!model&&!size)continue;
-    if(/итого|всего|total/i.test(brand+' '+model)){continue}
-    if(!imp.onlyCat&&qty<=0){skip.push(n);continue}
-    size=normSize(size);const sku=g('sku'),key=sku?'sku:'+sku.toLowerCase():keyOf(brand,model,size);
-    out.push({brand,model,size,season:sea||imp.season,sku,qty,price:num(g('price')),key,pid:known.get(key)||known.get(keyOf(brand,model,size))||''});
+  const need = { a: "Артикул", name: "Номенклатура", cost: "KZT (закуп)", retail: "Retail KZT", qty: "в наличии" };
+  const miss = Object.keys(need).filter((k) => col[k] == null).map((k) => need[k]);
+  if (h < 0 || miss.length) throw new Error("Не нашёл колонки: " + (h < 0 ? "Артикул, Номенклатура" : miss.join(", ")));
+  const out = [];
+  for (const r of A.slice(h + 1)) {
+    const a = String(r[col.a] ?? "").trim(), name = String(r[col.name] ?? "").replace(/\s+/g, " ").trim();
+    const qty = Number(r[col.qty]);
+    if (!a || !name || /итого/i.test(a + name) || !Number.isFinite(qty)) continue;
+    const brandRaw = String(r[col.brand] ?? "").trim();
+    const all = (brandRaw + " " + name).toLowerCase();
+    const season = /зим/.test(all) ? "Зима" : /всесез/.test(all) ? "Всесезон" : /лет/.test(all) ? "Лето" : "";
+    const brand = brandRaw.replace(/\s*(зима|зимн\S*|лето|летн\S*|всесезон\S*)\s*/gi, " ").trim() || name.split(" ").pop();
+    let m, size = "";
+    if ((m = name.match(/(\d{3})\s*\/\s*(\d{2})\s*Z?R\s*(\d{2}(?:[.,]5)?C?)/i))) size = `${m[1]}/${m[2]} R${m[3]}`;
+    else if ((m = name.match(/(\d{2,3}(?:[.,]\d+)?)\s*[*xх]\s*(\d{1,2}(?:[.,]\d+)?)\s*R\s*(\d{2})\s*(LT)?/i))) size = `${m[1]}×${m[2]} R${m[3]}${m[4] ? " LT" : ""}`;
+    else if ((m = name.match(/(\d{3})\s*R\s*(\d{2}C?)/i))) size = `${m[1]} R${m[2]}`;
+    else size = String(r[col.radius] ?? "");
+    out.push({ a, brand, season, radius: String(r[col.radius] ?? "").trim(), name, size, spike: /шип/i.test(name),
+      usd: Number(r[col.usd]) || 0, cost: Math.round((Number(r[col.cost]) || 0) * 100) / 100, retail: Math.round(Number(r[col.retail]) || 0), qty: Math.round(qty), fact: Math.round(qty) });
   }
-  return{out,skip};
+  if (!out.length) throw new Error("В файле нет строк с товаром");
+  return out;
 }
-function vImport(){
-  if(!imp||imp.err)return `<section><h2>Приход из Excel</h2><p class="lead">Загрузите накладную или спецификацию завода (.xlsx, .xls или .csv). Программа сама найдёт столбцы, создаст новые позиции в каталоге и проведёт приход одним документом.</p>
-  ${imp&&imp.err?`<div class="msg bad">${esc(imp.err)}</div>`:''}${flash()}
-  <div class="card"><label>Файл от завода<input type="file" id="xfile" accept=".xlsx,.xls,.csv"></label>
-  <p class="note">Нужны столбцы: модель (или наименование), размер, количество. Желательно: бренд, цена закупа, сезон. Если размер написан внутри наименования, например «Michelin X Multi D 315/80 R22.5», программа отделит его сама.</p>
-  <button class="ghost" id="xtpl">Скачать образец таблицы</button></div></section>`;
-  if(imp.busy)return `<section><h2>Приход из Excel</h2><div class="empty">Читаю файл…</div></section>`;
-  const hdr=imp.rows[imp.h]||[],cols=Math.max(0,...imp.rows.slice(0,50).map(r=>r.length));
-  const L=i=>{let s='',n=i+1;while(n){s=String.fromCharCode(65+(n-1)%26)+s;n=Math.floor((n-1)/26)}return s};
-  const colOpts=k=>`<option value="-1">— нет —</option>`+Array.from({length:cols},(_,i)=>`<option value="${i}"${imp.map[k]===i?' selected':''}>${L(i)}: ${esc(String(hdr[i]??'').slice(0,30))}</option>`).join('');
-  const {out,skip}=impLines(),fresh=new Set(out.filter(l=>!l.pid).map(l=>l.key));
-  const pcs=out.reduce((s,l)=>s+l.qty,0),sum=out.reduce((s,l)=>s+l.qty*l.price,0);
-  const need=imp.map.qty<0&&!imp.onlyCat;
-  return `<section><h2>Приход из Excel</h2><p class="lead">Файл «${esc(imp.file)}». Проверьте, правильно ли найдены столбцы, и посмотрите строки ниже.</p><div id="dmsg"></div>
-  <div class="card">
-  ${imp.wb.SheetNames.length>1?`<label style="max-width:320px;margin-bottom:12px">Лист<select id="xsheet">${imp.wb.SheetNames.map(n=>`<option${n===imp.sheet?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
-  <div class="grid">${FIELDS.map(([k,t])=>`<label>${t}<select data-map="${k}">${colOpts(k)}</select></label>`).join('')}
-  <label>Строка заголовков<input id="xh" inputmode="numeric" value="${imp.h+1}"></label></div>
-  <div class="grid" style="margin-top:12px"><label>Бренд, если нет в файле<input id="xbrand" value="${esc(imp.defBrand)}" placeholder="Например, Triangle"></label>
-  <label>Сезон, если нет в файле<select id="xseason">${SEASONS.map(s=>`<option${s===imp.season?' selected':''}>${s}</option>`).join('')}</select></label>
-  <label>Категория новых позиций<select id="xcat">${CATS.map(s=>`<option${s===imp.cat?' selected':''}>${s}</option>`).join('')}</select></label></div>
-  <div class="grid" style="margin-top:12px"><label>Дата прихода<input type="date" id="xdate" value="${esc(imp.date)}"></label><label>Номер документа<input id="xno" value="${esc(imp.no)}"></label><label style="grid-column:span 2">Поставщик (завод)<input id="xparty" value="${esc(imp.party)}" placeholder="Название завода"></label></div>
-  <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)"><input type="checkbox" id="xonly" style="width:20px;min-height:20px"${imp.onlyCat?' checked':''}> Только добавить шины в каталог, без прихода</label></div>
-  ${need?'<div class="msg bad" style="margin-top:14px">Выберите столбец с количеством.</div>':''}
-  <div class="total" style="margin:18px 0 12px"><div>Строк: <b>${fmt(out.length)}</b>${imp.onlyCat?'':` · ${fmt(pcs)} шт · <strong>${money(sum)}</strong>`} · новых позиций в каталоге: <b>${fmt(fresh.size)}</b>${skip.length?` · пропущено строк без количества: ${skip.length}`:''}</div>
-  <div style="display:flex;gap:8px"><button class="ghost" id="xcancel">Другой файл</button><button id="xsave"${!out.length||need||!canWrite?' disabled':''}>${imp.onlyCat?'Добавить в каталог':'Провести приход'}</button></div></div>
-  ${out.length?`<div class="scroll"><table><thead><tr><th>Артикул</th><th>Бренд</th><th>Модель</th><th>Размер</th><th>Сезон</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Сумма</th><th>В каталоге</th></tr></thead><tbody>
-  ${out.slice(0,300).map(l=>`<tr><td>${esc(l.sku)}</td><td>${esc(l.brand)}</td><td>${esc(l.model)}</td><td>${esc(l.size)}</td><td>${esc(l.season)}</td><td class="n">${fmt(l.qty)}</td><td class="n">${l.price?money(l.price):''}</td><td class="n">${money(l.qty*l.price)}</td><td>${l.pid?'<span class="chip ok">есть</span>':'<span class="chip">новая</span>'}</td></tr>`).join('')}</tbody></table></div>${out.length>300?`<p class="note">Показаны первые 300 строк из ${fmt(out.length)}; проведены будут все.</p>`:''}`:'<div class="empty">Строк с шинами не найдено. Проверьте столбцы и строку заголовков.</div>'}</section>`;
-}
-function impInput(t){if(!imp||!imp.rows)return false;const m={xbrand:'defBrand',xdate:'date',xno:'no',xparty:'party'}[t.id];if(m){imp[m]=t.value;return true}return false}
-function impChange(t){
-  if(t.id==='xfile'&&t.files[0])return readFile(t.files[0]);
-  if(!imp||!imp.rows)return;
-  if(t.dataset.map)imp.map[t.dataset.map]=+t.value;
-  else if(t.id==='xsheet'){imp.sheet=t.value;pickSheet()}
-  else if(t.id==='xh'){const h=Math.round(num(t.value))-1;if(h>=0&&h<imp.rows.length){imp.h=h;const keep=imp.map;pickSheetHeader(keep)}}
-  else if(t.id==='xseason')imp.season=t.value;else if(t.id==='xcat')imp.cat=t.value;else if(t.id==='xonly')imp.onlyCat=t.checked;
-  else if(t.id==='xbrand'){imp.defBrand=t.value}
-  else return;
-  render();
-}
-function pickSheetHeader(){
-  const hdr=imp.rows[imp.h]||[],used=new Set();imp.map={};
-  for(const [k] of FIELDS){let j=-1;for(const re of GUESS[k]){j=hdr.findIndex((c,i)=>!used.has(i)&&typeof c==='string'&&re.test(c));if(j>=0)break}imp.map[k]=j;if(j>=0)used.add(j)}
-  if(imp.map.model<0&&imp.map.size<0){const data=imp.rows.slice(imp.h+1,imp.h+60);let best=-1,bc=0;
-    for(let i=0;i<Math.max(0,...data.map(r=>r.length));i++){if(used.has(i))continue;const c=data.filter(r=>SIZE_RE.test(String(r[i]??''))).length;if(c>bc){bc=c;best=i}}
-    if(bc>=3)imp.map.model=best}
-}
-async function impClick(t){
-  if(t.id==='xcancel'){imp=null;render()}
-  else if(t.id==='xtpl'){try{await loadXLSX();const ws=XLSX.utils.aoa_to_sheet([['Бренд','Модель','Размер','Сезон','Количество','Цена закупа','Артикул'],['Michelin','X Multi D','315/80 R22.5','Всесезон',20,185000,''],['Triangle','TR685','315/80 R22.5','Всесезон',40,98000,''],['Bridgestone','Blizzak','205/55 R16','Зима',16,38000,'']]);ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:10},{wch:11},{wch:12},{wch:10}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Приход');const dl=await claude.use('downloads');dl&&dl.save({filename:'obrazec-prihoda.xlsx',data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){}}
-  else if(t.id==='xsave'){
-    const {out}=impLines();if(!out.length)return;if(!db||!db.bulk){$('#dmsg').innerHTML='<div class="msg bad">Нет связи с базой.</div>';return}
-    const created=new Map(),products=[];
-    for(const l of out)if(!l.pid){if(!created.has(l.key)){const id=newId()+products.length;created.set(l.key,id);products.push({id,brand:l.brand,model:l.model,size:l.size,season:l.season,cat:imp.cat,sku:l.sku,min:0,price:0,created:new Date().toISOString()})}l.pid=created.get(l.key)}
-    const docs=imp.onlyCat?[]:[{id:newId(),kind:'in',date:imp.date||today(),no:imp.no.trim(),party:imp.party.trim(),note:'Загружено из файла '+imp.file,lines:out.map(l=>({pid:l.pid,qty:l.qty,price:l.price})),created:new Date().toISOString()}];
-    t.disabled=true;t.textContent='Сохраняю…';
-    try{await db.bulk({products,docs});const pcs=out.reduce((s,l)=>s+l.qty,0);
-      ui.flash=imp.onlyCat?`В каталог добавлено позиций: ${products.length}.`:`Приход ${imp.no} проведён: ${fmt(pcs)} шт, новых позиций в каталоге: ${products.length}.`;imp=null;render()}
-    catch(e){t.disabled=false;t.textContent='Повторить';$('#dmsg').innerHTML=`<div class="msg bad">Не удалось сохранить: ${esc(e.message||e.code)}</div>`}
+VIEWS.receipt = () => {
+  const v = $("#view");
+  if (!RC.rows) {
+    v.innerHTML = `<div><h1>Приход из Excel</h1><div class="muted">Загрузите таблицу поставщика. Программа сама найдёт колонки: Артикул, Бренд, Номенклатура, KZT, Retail KZT, в наличии.</div></div>
+    <label class="card" style="border:2px dashed #C9D3CE;text-align:center;padding:50px 20px;cursor:pointer;display:block">
+     <div style="font-size:40px">📄</div><h2 style="margin:8px 0">Выберите файл Excel</h2><div class="muted">.xlsx или .xls · ничего не попадёт на склад, пока вы не нажмёте «Провести»</div>
+     <input type="file" id="xf" accept=".xlsx,.xls,.xlsm,.csv" class="hidden"></label>`;
+    $("#xf").onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      if (!window.XLSX) return toast("Подождите секунду и выберите файл снова", 1);
+      try {
+        const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+        RC.rows = parseSheet(wb.Sheets[wb.SheetNames[0]]); RC.file = f.name; RC.page = 1;
+        RC.mode = products().length ? "add" : "set";
+        VIEWS.receipt();
+      } catch (err) { toast(err.message, 1); }
+    };
+    return;
   }
+  const R = RC.rows;
+  const sum = (k) => R.reduce((s, r) => s + r[k], 0);
+  const factQ = sum("fact"), cost = R.reduce((s, r) => s + r.fact * r.cost, 0), retail = R.reduce((s, r) => s + r.fact * r.retail, 0);
+  const diffs = R.filter((r) => r.fact !== r.qty);
+  const brands = {}; R.forEach((r) => (brands[r.brand] = (brands[r.brand] || 0) + r.qty));
+  v.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h1>${esc(RC.file)}</h1><div class="muted">${R.length} позиций · ${Object.keys(brands).length} брендов · Kaspi-цены из файла не берём</div></div>
+    <button class="btn ghost" id="rx">Выбрать другой файл</button></div>
+  <div class="row">
+   <div class="card kpi dk"><div class="l">По файлу</div><div class="v">${fmt(sum("qty"))} шт</div><div class="muted small">${R.length} позиций</div></div>
+   <div class="card kpi" ${diffs.length ? 'style="border-color:#F5B5B5;background:#FFF6F6"' : ""}><div class="l">Факт (после сверки)</div><div class="v">${fmt(factQ)} шт</div><div class="${diffs.length ? "down" : "muted"} small">${diffs.length ? "расхождений: " + diffs.length + " поз. · " + (factQ - sum("qty") > 0 ? "+" : "") + fmt(factQ - sum("qty")) + " шт" : "расхождений нет"}</div></div>
+   <div class="card kpi"><div class="l">Закуп</div><div class="v">${short(cost)}</div><div class="muted small">${tg(cost)}</div></div>
+   <div class="card kpi"><div class="l">По рознице</div><div class="v">${short(retail)}</div><div class="up small">маржа ${short(retail - cost)}</div></div>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+   <div class="seg" id="mode"><button data-m="set" class="${RC.mode === "set" ? "on" : ""}">Начальный остаток</button><button data-m="add" class="${RC.mode === "add" ? "on" : ""}">Приход фуры</button></div>
+   <div class="muted small">${RC.mode === "set" ? "<b>Начальный остаток:</b> всё, что сейчас в программе, заменится количеством из файла. Подходит для первой загрузки или полной инвентаризации." : "<b>Приход фуры:</b> количество из колонки «Факт» прибавится к тому, что уже есть на складе. Если пересчитали и не сошлось — поправьте «Факт», расхождения попадут в журнал."}</div>
+   <div class="grid2"><label class="fl">Поставщик<input class="f" id="sup" value="${esc(RC.supplier)}" placeholder="Например: склад Талдыкорган"></label><label class="fl">Накладная №<input class="f" id="doc" value="${esc(RC.doc)}"></label></div>
+   <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="upd" ${RC.prices ? "checked" : ""}> Обновить цены закупа и розницы из файла</label>
+  </div>
+  <div class="card" style="padding:0">
+   <div style="padding:14px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input class="f search" id="rq" placeholder="🔍 Найти в файле" value="${esc(RC.q)}">
+    <div class="seg" id="rf"><button class="${!RC.onlyDiff ? "on" : ""}" data-d="0">Все ${R.length}</button><button class="${RC.onlyDiff ? "on" : ""}" data-d="1">Расхождения ${diffs.length}</button></div></div>
+   <div class="tw" id="rt"></div>
+  </div>
+  <div class="row" style="justify-content:flex-end;gap:10px"><button class="btn ghost" id="rcancel">Отмена</button><button class="btn" id="rgo" style="padding:14px 22px">Провести: ${fmt(factQ)} шт на склад</button></div>`;
+  const drawT = () => {
+    const toks = RC.q.split(/\s+/).map(norm).filter(Boolean);
+    const list = R.filter((r) => (!RC.onlyDiff || r.fact !== r.qty) && toks.every((t) => norm(r.size + r.brand + r.name + r.a).includes(t)));
+    const shown = list.slice(0, RC.page * 100);
+    $("#rt").innerHTML = `<table class="stack"><thead><tr><th>Шина</th><th class="hide-m">Артикул</th><th class="n">Закуп</th><th class="n">Розница</th><th class="n">По файлу</th><th class="n">Факт</th></tr></thead><tbody>
+     ${shown.map((r) => `<tr class="${r.fact !== r.qty ? "hl" : ""}"><td><span class="size">${esc(r.size)}</span> <span class="brand">${esc(r.brand)}</span><div class="muted small">${esc(r.name)}</div></td><td class="hide-m muted small">${esc(r.a)}</td>
+      <td class="n">${fmt(r.cost)}</td><td class="n">${fmt(r.retail)}</td><td class="n">${r.qty}</td><td class="n"><input class="f" style="width:78px;padding:5px 8px;text-align:right;${r.fact !== r.qty ? "border-color:var(--red);color:var(--red)" : ""}" inputmode="numeric" data-i="${R.indexOf(r)}" value="${r.fact}"></td></tr>`).join("")}</tbody></table>
+     ${list.length > shown.length ? `<div style="padding:14px;text-align:center"><button class="btn ghost" id="rmore">Показать ещё (${list.length - shown.length})</button></div>` : ""}`;
+    const mb = $("#rmore"); if (mb) mb.onclick = () => { RC.page++; drawT(); };
+  };
+  drawT();
+  $("#rt").onchange = (e) => { const i = e.target.dataset.i; if (i == null) return; R[i].fact = Math.max(0, Math.round(+e.target.value || 0)); VIEWS.receipt(); };
+  $("#rq").oninput = (e) => { RC.q = e.target.value; RC.page = 1; drawT(); };
+  $("#rf").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) { RC.onlyDiff = b.dataset.d === "1"; RC.page = 1; VIEWS.receipt(); } };
+  $("#mode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) { RC.mode = b.dataset.m; VIEWS.receipt(); } };
+  $("#sup").oninput = (e) => (RC.supplier = e.target.value); $("#doc").oninput = (e) => (RC.doc = e.target.value);
+  $("#upd").onchange = (e) => (RC.prices = e.target.checked);
+  $("#rx").onclick = $("#rcancel").onclick = () => { RC.rows = null; VIEWS.receipt(); };
+  $("#rgo").onclick = async () => {
+    if (RC.mode === "set" && products().length && !confirm("Начальный остаток заменит всё количество на складе. Продолжить?")) return;
+    const b = $("#rgo"); b.disabled = true; b.textContent = "Провожу…";
+    try {
+      const d = await api("receipt", { mode: RC.mode, file: RC.file, supplier: RC.supplier, doc: RC.doc, updatePrices: RC.prices, rows: R });
+      RC.rows = null; await loadCatalog(); delete S.logs[thisMonth()];
+      toast(`Готово: ${fmt(d.op.qty)} шт на складе`); go("stock");
+    } catch (e) { toast(e.message, 1); b.disabled = false; b.textContent = "Провести"; }
+  };
+};
+
+// ---------- Журнал ----------
+let JM = thisMonth(), JT = "";
+VIEWS.journal = async () => {
+  const v = $("#view");
+  v.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h1>${isAdmin() ? "Журнал" : "Продажи"}</h1><div class="muted">${isAdmin() ? "Каждая операция подписана: кто, когда и что сделал" : "Продажи точки. Если что-то перепутали — оставьте комментарий, управляющий исправит."}</div></div>
+   <input type="month" class="f" id="jm" value="${JM}" style="width:180px"></div>
+   ${isAdmin() ? `<div class="chips" id="jt">${[["", "Все"], ["sale", "Продажи"], ["receipt", "Приход"], ["adjust", "Корректировки"], ["cancel", "Отмены"], ["edit", "Изменения"], ["user", "Сотрудники"]].map(([k, l]) => `<button class="chip ${JT === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div>` : ""}
+   <div id="jl" style="display:flex;flex-direction:column;gap:10px"><div class="muted">Загружаю…</div></div>`;
+  $("#jm").onchange = (e) => { JM = e.target.value || thisMonth(); VIEWS.journal(); };
+  const jt = $("#jt"); if (jt) jt.onclick = (e) => { const c = e.target.closest("[data-t]"); if (c) { JT = c.dataset.t; VIEWS.journal(); } };
+  let ops; try { ops = await loadLog(JM, true); } catch (e) { $("#jl").innerHTML = `<div class="down">${esc(e.message)}</div>`; return; }
+  const list = ops.filter((o) => !JT || o.type === JT).slice().reverse();
+  const sales = ops.filter((o) => o.type === "sale" && !o.canceled);
+  $("#jl").innerHTML = `<div class="row small"><span>Продаж: <b>${sales.length}</b></span><span>Выручка: <b>${tg(sales.reduce((s, o) => s + o.total, 0))}</b></span>${isAdmin() ? `<span class="up">Прибыль: <b>${tg(sales.reduce((s, o) => s + o.total - o.costSum, 0))}</b></span>` : ""}</div>`
+    + (list.map(opFull).join("") || `<div class="empty">За этот месяц записей нет</div>`);
+  $("#jl").onclick = async (e) => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const id = b.dataset.id, op = ops.find((o) => o.id === id);
+    if (b.dataset.act === "note") {
+      const inp = b.previousElementSibling; if (!inp.value.trim()) return;
+      try { await api("note", { id, text: inp.value }); toast("Комментарий добавлен"); VIEWS.journal(); } catch (er) { toast(er.message, 1); }
+    }
+    if (b.dataset.act === "cancel") {
+      const reason = prompt("Причина отмены продажи? Шины вернутся на склад."); if (reason === null) return;
+      try { await api("cancel", { id, reason }); await loadCatalog(); toast("Продажа отменена, шины вернулись на склад"); VIEWS.journal(); } catch (er) { toast(er.message, 1); }
+    }
+    if (b.dataset.act === "resort") resort(op);
+  };
+};
+function opFull(o) {
+  const head = `<div class="row" style="align-items:center;gap:10px"><span class="pill ${OPC[o.type]}">${OPN[o.type]}</span><b>${dt(o.t)}</b><span class="muted">${esc(o.byName)} (${esc(o.by)})</span>${o.canceled ? `<span class="pill p-bad">отменена ${dt(o.canceled.t)} · ${esc(o.canceled.byName)}${o.canceled.reason ? ": " + esc(o.canceled.reason) : ""}</span>` : ""}<span class="spacer"></span>${o.type === "sale" ? `<span class="total" style="font-size:20px">${tg(o.total)}</span>` : ""}</div>`;
+  let body = "";
+  if (o.type === "sale") {
+    body = `<div class="small">${o.items.map((i) => `<div><span class="brand">${esc(i.brand)}</span>${esc(i.size)} · ${esc(i.name)} — <b>${i.qty} шт</b> × ${fmt(i.price)}</div>`).join("")}
+     ${o.services.map((s) => `<div>🔧 ${esc(s.name)} × ${s.qty} — ${fmt(s.price * s.qty)}</div>`).join("")}</div>
+     <div class="muted small">${esc(o.channel)} · ${esc(o.pay)}${o.discountPct ? ` · скидка ${o.discountPct}% (−${fmt(o.discount)})` : ""}${o.client || o.phone ? " · " + esc([o.client, o.phone, o.car].filter(Boolean).join(", ")) : ""}${isAdmin() ? ` · прибыль ${tg(o.total - o.costSum)}` : ""}</div>
+     ${(o.notes || []).map((n) => `<div class="note">💬 ${esc(n.text)} <span class="muted small">— ${esc(n.byName)}, ${dt(n.t)}</span></div>`).join("")}
+     <div class="row" style="gap:8px;align-items:center"><input class="f" style="flex:1;min-width:180px;padding:7px 10px" placeholder="Комментарий: например, отдал Triangle вместо Onyx"><button class="btn sm ghost" data-act="note" data-id="${o.id}">Добавить</button>
+     ${isAdmin() && !o.canceled ? `<button class="btn sm ghost" data-act="resort" data-id="${o.id}">Пересорт</button><button class="btn sm red" data-act="cancel" data-id="${o.id}">Отменить</button>` : ""}</div>`;
+  } else if (o.type === "receipt") {
+    body = `<div class="small">${o.mode === "set" ? "Начальный остаток" : "Приход"} · ${esc(o.file)}${o.supplier ? " · " + esc(o.supplier) : ""}${o.doc ? " · накл. " + esc(o.doc) : ""}</div>
+     <div class="small"><b>${fmt(o.qty)} шт</b> · ${o.positions} позиций · закуп ${tg(o.costSum)} · розница ${tg(o.retailSum)}${o.created ? " · новых шин: " + o.created : ""}</div>
+     ${o.diffs?.length ? `<div class="small down">Расхождения: ${o.diffs.map((d) => `${esc(d.name)}: по файлу ${d.doc}, факт ${d.fact}`).join("; ")}</div>` : ""}`;
+  } else if (o.type === "adjust") {
+    body = `<div class="small">Причина: <b>${esc(o.reason)}</b>${o.sale ? " · по продаже" : ""}</div><div class="small">${o.lines.map((l) => `<div>${esc(l.name)}: ${l.delta > 0 ? "+" : ""}${l.delta} (было ${l.before}, стало ${l.after})</div>`).join("")}</div>`;
+  } else if (o.type === "cancel") {
+    body = `<div class="small">Возврат на склад: ${o.items.map((i) => `${esc(i.name)} × ${i.qty}`).join(", ")} · сумма ${tg(o.total)}${o.reason ? " · " + esc(o.reason) : ""}</div>`;
+  } else if (o.type === "edit") {
+    const N = { retail: "розница", kaspi: "Kaspi", cost: "закуп", place: "место" };
+    body = `<div class="small">${esc(S.items[o.a]?.name || o.a)}: ${Object.entries(o.changes).map(([k, [a, b]]) => `${N[k] || k} ${esc(a)} → <b>${esc(b)}</b>`).join(", ")}</div>`;
+  } else if (o.type === "user") body = `<div class="small">${esc(o.name)} (${esc(o.login)}), ${o.role === "admin" ? "управляющий" : "мастер"}: <b>${esc(o.action)}</b></div>`;
+  else if (o.type === "settings") body = `<div class="small">Услуг: ${o.services}, «мало» при ≤ ${o.lowStock}</div>`;
+  return `<div class="op op-${o.type} ${o.canceled ? "canceled" : ""}">${head}${body}</div>`;
+}
+function resort(sale) {
+  const opts = (sel) => products().filter((p) => p.qty > 0 || sale.items.some((i) => i.a === p.a)).sort((a, b) => a.size.localeCompare(b.size, "ru", { numeric: true }))
+    .map((p) => `<option value="${esc(p.a)}" ${p.a === sel ? "selected" : ""}>${esc(p.size)} · ${esc(p.brand)} · ${esc(p.name)} (ост. ${p.qty})</option>`).join("");
+  modal(`<h2>Пересорт по продаже</h2><div class="muted small">Например: по чеку продали Onyx, а мастер отдал Triangle. Проданная по чеку шина вернётся на склад, отданная — спишется. Количество в сумме не изменится.</div>
+   <label class="fl">По чеку (вернуть на склад)<select class="f" id="r1">${opts(sale.items[0]?.a)}</select></label>
+   <label class="fl">Отдали на самом деле (списать)<select class="f" id="r2">${opts("")}</select></label>
+   <div class="grid2"><label class="fl">Сколько штук<input class="f" id="rn" inputmode="numeric" value="${sale.items[0]?.qty || 1}"></label><label class="fl">Причина<input class="f" id="rr" value="Пересорт при продаже"></label></div>
+   <div class="row"><button class="btn dark" id="rg">Провести пересорт</button><span class="spacer"></span><button class="btn ghost" data-close>Закрыть</button></div>`,
+  (c, close) => { $("#rg", c).onclick = async () => {
+    const n = Math.abs(parseInt($("#rn", c).value) || 0), a1 = $("#r1", c).value, a2 = $("#r2", c).value;
+    if (!n || a1 === a2) return toast("Выберите две разные шины и количество", 1);
+    try { await api("adjust", { reason: $("#rr", c).value, sale: sale.id, lines: [{ a: a1, delta: n }, { a: a2, delta: -n }] }); await loadCatalog(); close(); toast("Пересорт проведён"); VIEWS.journal(); } catch (e) { toast(e.message, 1); } }; });
 }
 
-/* ---------- инструкция ---------- */
-function vHelp(){return `<section style="max-width:760px"><h2>Как пользоваться складом</h2><p class="lead">Программа считает остатки сама: приход прибавляет, расход и списание вычитают. Удалили ошибочный документ, и остатки пересчитаются.</p>
-<h3>1. Первый запуск: внесите то, что уже лежит на складе</h3><p>Проще всего загрузить таблицу Excel на вкладке <a href="#import">Приход из Excel</a>, где в столбцах указаны бренд, модель, размер, количество и цена закупа. Начальные остатки оформляются как обычный приход с поставщиком «Начальный остаток».</p>
-<h3>2. Пришла машина с завода: приход из Excel</h3><ol><li>Откройте <a href="#import">Приход из Excel</a> и выберите файл от завода.</li><li>Проверьте, правильно ли найдены столбцы. Если нет, выберите нужный столбец в списке.</li><li>Если бренда в файле нет, впишите его в поле «Бренд, если нет в файле».</li><li>Укажите дату, номер и завод. Посмотрите таблицу: «новая» значит, что такой шины ещё нет в каталоге, она добавится сама.</li><li>Нажмите «Провести приход».</li></ol><p>Образец таблицы можно скачать на той же вкладке.</p>
-<h3>3. Приход вручную</h3><p>На вкладке <a href="#in">Приход</a> выберите шину, укажите количество и цену закупа. Для нескольких моделей нажмите «Добавить строку». Затем «Провести приход».</p>
-<h3>4. Продажа: расход</h3><p>Два способа:</p><ol><li><b>Из остатков.</b> На вкладке <a href="#stock">Остатки</a> найдите шину поиском, нажмите на строку и в карточке нажмите «Продать». Откроется расход с этой шиной.</li><li><b>По артикулу.</b> На вкладке <a href="#out">Расход</a> введите артикул, например R8185: шина найдётся сама и покажет остаток.</li><li><b>По размеру.</b> Введите размер, например 235/55R19 или 2355519. Ниже появятся шины этого размера, нажмите на нужную. Чтобы сузить, допишите бренд: «235/55R19 yoko».</li><li><b>По фото этикетки.</b> Нажмите «Фото» и снимите наклейку на шине. Сайт прочитает размер, бренд и модель и найдёт шину. Фото никуда не сохраняется и не загружается: оно обрабатывается прямо в телефоне и сразу удаляется. Первый раз распознавание загружается до минуты, потом работает быстрее.</li></ol><p>Укажите количество и цену продажи (если цена задана в каталоге, она подставится сама) и нажмите «Провести расход». Несколько шин в одной продаже: «Добавить строку». Остаток уменьшится сразу. Продать больше, чем есть на складе, программа не даст. В списке показываются только шины, которые есть в наличии.</p>
-<h3>5. Брак и недостача: списание</h3><p>На вкладке <a href="#wo">Списание</a> укажите шину, количество и причину.</p>
-<h3>6. Остатки</h3><p>Вкладка <a href="#stock">Остатки</a> показывает, что есть сейчас. «Заканчивается» появляется, когда остаток дошёл до минимума из каталога. Нажмите на строку, чтобы увидеть всю историю шины.</p>
-<h3>7. Ошибка в документе</h3><p>Откройте <a href="#journal">Журнал</a>, удалите неверный документ и проведите его заново.</p>
-<h3>8. Отчёт за месяц</h3><p>Вкладка <a href="#report">Отчёт</a>: сколько было на начало, сколько пришло, продано, списано и осталось, плюс выручка и прибыль. Кнопка «Скачать в Excel» сохраняет таблицу.</p>
-<h3>9. Каталог</h3><p>В <a href="#catalog">Каталоге шин</a> задайте цену продажи и минимальный остаток для каждой модели. Там же можно исправить название или размер.</p>
-<h3>Доступ</h3><p>Сайт открывается по ссылке у всех, но работать можно только с паролем склада. Пароль вводится один раз на каждом устройстве. Данные общие: что провёл один сотрудник, видят все.</p></section>`}
-/* ---------- отрисовка и события ---------- */
-const view=()=>{const h=location.hash.slice(1);return ['stock','in','out','wo','journal','report','catalog','import','help'].includes(h)?h:'stock'};
-function render(){
-  const st=calc(),v=view();kpis(st);
-  for(const a of document.querySelectorAll('nav a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v);
-  const fc=document.activeElement?.id,pos=document.activeElement?.selectionStart;
-  $('#main').innerHTML=v==='stock'?vStock(st):KIND[v]?vDoc(v,st):v==='journal'?vJournal():v==='report'?vReport():v==='import'?vImport():v==='help'?vHelp():vCatalog(st);
-  if(fc&&document.getElementById(fc)&&fc==='q'){const el=$('#q');el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}
-}
-const main=$('#main');
-function keepForm(t){if(t.form&&t.form.id==='pform'&&t.name){if(!ui.pf)ui.pf={...(editId?S.products.get(editId):{})};ui.pf[t.name]=t.value;return true}return false}
-main.addEventListener('input',e=>{const t=e.target,v=view();
-  if(keepForm(t))return;
-  if(v==='import'&&impInput(t))return;
-  if(t.id==='q'){ui.q=t.value;render();return}
-  if(KIND[v]){const d=draft[v];
-    if(t.id==='d_date')d.date=t.value;else if(t.id==='d_no')d.no=t.value;else if(t.id==='d_party')d.party=t.value;else if(t.id==='d_note')d.note=t.value;
-    else if(t.dataset.k==='find'){const line=t.closest('.line'),i=+line.dataset.i,l=d.lines[i],st=calc();l.find=t.value;l.cands=null;l.note='';
-      const fq=flat(l.find);const exact=fq?[...S.products].find(([id,p])=>p.sku&&flat(p.sku)===fq&&(v==='in'||st.get(id).stock>0)):null;
-      if(exact){choose(v,i,exact[0],false);return}
-      if(l.pid){l.pid='';line.querySelector('.chosen').hidden=true;line.querySelector('.res').hidden=false}
-      line.querySelector('.res').innerHTML=resHtml(v,l,st);refreshDoc(v)}
-    else if(t.dataset.k&&t.dataset.k!=='pid'){const i=+t.closest('.line').dataset.i;d.lines[i][t.dataset.k]=t.value;
-      refreshDoc(v)}
-  }});
-main.addEventListener('change',e=>{const t=e.target,v=view();
-  if(keepForm(t))return;
-  if(v==='import'){impChange(t);return}
-  if(KIND[v]&&t.dataset.k==='pid'){const d=draft[v],i=+t.closest('.line').dataset.i;d.lines[i].pid=t.value;d.lines[i].price=defPrice(v,t.value,calc());const ln=t.closest('.line');ln.querySelector('[data-k=price]').value=d.lines[i].price;if(t.value&&!d.lines[i].qty){d.lines[i].qty='1';ln.querySelector('[data-k=qty]').value='1'}refreshDoc(v)}
-  if(t.id==='jf'||t.id==='rf'){ui.from=t.value;render()}if(t.id==='jt'||t.id==='rt'){ui.to=t.value;render()}});
-main.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;const v=view();
-  if(t.dataset.f){ui.filter=t.dataset.f;render()}
-  else if(t.dataset.p)openCard(t.dataset.p);
-  else if(t.dataset.pick&&KIND[v]){choose(v,+t.closest('.line').dataset.i,t.dataset.pick,true)}
-  else if(t.dataset.unpick!=null&&KIND[v]){const i=+t.dataset.unpick,l=draft[v].lines[i];l.pid='';l.cands=null;l.note='';render();const f=document.querySelectorAll('[data-k=find]')[i];if(f){f.focus();f.select()}}
-  else if(t.dataset.cam!=null&&KIND[v]){camLine=+t.dataset.cam;const f=$('#camfile');f.value='';f.click()}
-  else if(t.id==='addLine'){draft[v].lines.push({pid:'',qty:'',price:''});render()}
-  else if(t.dataset.del!=null){draft[v].lines.splice(+t.dataset.del,1);if(!draft[v].lines.length)draft[v].lines.push({pid:'',qty:'',price:''});render()}
-  else if(t.id==='clr'){draft[v]=null;render()}
-  else if(t.id==='save')saveDoc(v);
-  else if(t.dataset.edit){editId=t.dataset.edit;ui.pf=null;render();scrollTo({top:0})}
-  else if(t.id==='cancelEdit'){editId=null;ui.pf=null;render()}
-  else if(v==='import')impClick(t);
-  else if(t.dataset.deldoc){const d=S.docs.find(x=>x.id===t.dataset.deldoc);ask(`Удалить ${KIND[d.kind].t.toLowerCase()} ${d.no} от ${ruDate(d.date)}? Остатки пересчитаются.`,()=>db.doc('docs/'+d.id).delete().catch(()=>{}))}
-  else if(t.id==='csvStock'){const st=calc();csv('ostatki-'+today()+'.csv',[['Бренд','Модель','Размер','Сезон','Категория','Артикул','Остаток, шт','Мин.','Ср. закуп, ₸','Цена продажи, ₸','Сумма по закупке, ₸'],...[...S.products].map(([id,p])=>{const r=st.get(id);return[p.brand,p.model,p.size,p.season,p.cat,p.sku,r.stock,p.min||'',Math.round(r.avg),p.price||'',Math.round(Math.max(r.stock,0)*r.avg)]})])}
-  else if(t.id==='csvRep'){const {f,t:to,rows}=report();csv(`vedomost-${f}-${to}.csv`,[['Бренд','Модель','Размер','Нач. остаток','Приход','Сумма прихода, ₸','Расход','Продажи, ₸','Списано','Кон. остаток','Прибыль, ₸'],...rows.map(r=>[r.p?.brand,r.p?.model,r.p?.size,r.open,r.inQ,Math.round(r.inS),r.outQ,Math.round(r.outS),r.woQ,r.close,Math.round(r.outS-r.cost)])])}
-});
-main.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.preventDefault();
-  const f=new FormData(e.target),o={};for(const k of['brand','model','size','season','cat','sku'])o[k]=String(f.get(k)||'').trim();
-  o.min=Math.round(num(f.get('min')));o.price=num(f.get('price'));
-  if(!db){$('#cmsg').innerHTML='<div class="msg bad">Нет связи с базой: позиция не сохранена.</div>';return}
-  const dup=[...S.products].find(([id,p])=>id!==editId&&p.brand.toLowerCase()===o.brand.toLowerCase()&&(p.model||'').toLowerCase()===o.model.toLowerCase()&&p.size.replace(/\s/g,'')===o.size.replace(/\s/g,''));
-  if(dup){$('#cmsg').innerHTML='<div class="msg bad">Такая шина уже есть в каталоге.</div>';return}
-  try{if(editId)await db.doc('products/'+editId).set({...S.products.get(editId),...o});else await db.collection('products').doc().set({...o,created:new Date().toISOString()});
-    const was=editId;editId=null;ui.pf=null;ui.flash=`${was?'Изменения сохранены':'Добавлено'}: ${o.brand} ${o.model} ${o.size}`;render();
-  }catch(err){$('#cmsg').innerHTML=`<div class="msg bad">Не удалось сохранить: ${esc(err.message||err.code)}</div>`}
-});
-$('#camfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)scanLabel(f)});
-addEventListener('hashchange',()=>{ui.flash='';render();scrollTo({top:0});focusFind()});
-function focusFind(){const v=view();if(KIND[v]){const f=[...document.querySelectorAll('[data-k=find]')].find(x=>!x.value);if(f&&!draft[v].lines.some(l=>l.pid))setTimeout(()=>f.focus(),60)}}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').innerHTML=''});
-render();
+// ---------- Сотрудники ----------
+VIEWS.staff = async () => {
+  const v = $("#view");
+  v.innerHTML = `<div><h1>Сотрудники</h1><div class="muted">Каждый входит под своим логином. Мастер может только продавать и оставлять комментарии.</div></div>
+  <div class="row">
+   <div class="card" style="flex:2 1 520px;padding:0"><div class="tw" id="ul"><div class="empty">Загружаю…</div></div></div>
+   <form class="card" id="uf" style="flex:1 1 300px;display:flex;flex-direction:column;gap:12px"><h2>Добавить сотрудника</h2>
+    <label class="fl">Имя<input class="f" name="name" required placeholder="Ерлан"></label>
+    <label class="fl">Логин (латиницей)<input class="f" name="login" required pattern="[a-zA-Z0-9_.\\-]{2,32}" placeholder="erlan" autocapitalize="none"></label>
+    <label class="fl">Роль<select class="f" name="role"><option value="master">Мастер — только продажа</option><option value="admin">Управляющий — полный доступ</option></select></label>
+    <label class="fl">Пароль или PIN (минимум 4 символа)<input class="f" name="password" required minlength="4" autocomplete="new-password"></label>
+    <button class="btn">Добавить</button></form>
+  </div>
+  <div class="card small muted">Главный вход: логин <b>admin</b> и пароль из настройки Netlify <b>SKLAD_PIN</b>. Он нужен, если все пароли забыты. Когда заведёте себе и другу свои логины, поменяйте SKLAD_PIN на новый, который знаете только вы.</div>`;
+  const draw = async () => {
+    try {
+      const { users } = await api("users");
+      $("#ul").innerHTML = `<table class="stack"><thead><tr><th>Сотрудник</th><th>Роль</th><th>Статус</th><th></th></tr></thead><tbody>${users.map((u) => `<tr>
+       <td><div class="row" style="align-items:center;gap:10px;flex-wrap:nowrap"><div class="av">${esc(initials(u.name))}</div><div><b>${esc(u.name)}</b><div class="muted small">${esc(u.login)}</div></div></div></td>
+       <td>${u.role === "admin" ? '<span class="pill p-dark">Управляющий</span>' : '<span class="pill p-warn">Мастер</span>'}</td>
+       <td>${u.active ? '<span class="pill p-ok">Работает</span>' : '<span class="pill p-gray">Отключён</span>'}</td>
+       <td class="n">${u.root ? '<span class="muted small">меняется в Netlify</span>' : `<button class="btn sm ghost" data-pw="${esc(u.login)}">Новый пароль</button> <button class="btn sm ${u.active ? "red" : "ghost"}" data-act="${esc(u.login)}" data-on="${u.active ? 0 : 1}">${u.active ? "Отключить" : "Включить"}</button>`}</td></tr>`).join("")}</tbody></table>`;
+    } catch (e) { $("#ul").innerHTML = `<div class="empty down">${esc(e.message)}</div>`; }
+  };
+  draw();
+  $("#uf").onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    try { await api("users", { ...f, create: true }); e.target.reset(); toast("Сотрудник добавлен"); draw(); } catch (er) { toast(er.message, 1); } };
+  $("#ul").onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    try {
+      if (b.dataset.pw) { const pw = prompt("Новый пароль или PIN (минимум 4 символа):"); if (!pw) return; await api("users", { login: b.dataset.pw, password: pw }); toast("Пароль изменён, старый больше не работает"); }
+      if (b.dataset.act) { await api("users", { login: b.dataset.act, active: b.dataset.on === "1" }); toast(b.dataset.on === "1" ? "Включён" : "Отключён — войти больше не сможет"); }
+      draw();
+    } catch (er) { toast(er.message, 1); }
+  };
+};
 
-/* ---------- подключение к базе ---------- */
-(async()=>{
-  db=await claude.use('db');
-  const sync=$('#sync');
-  if(!db){sync.innerHTML='<b>База недоступна.</b>';return}
-  try{const u=await claude.use('user');if(u){const w=await u.can('data.write');if(w===false){canWrite=false;sync.textContent='Только просмотр';render()}}}catch(e){}
-  let got=0;const timer=setTimeout(()=>{if(got<2)sync.innerHTML='<b>База пока не отвечает.</b> Данные могут быть неполными.'},10000);
-  const done=snap=>{if(!snap.metadata.fromCache&&++got>=2){clearTimeout(timer);if(canWrite)sync.textContent='Данные сохраняются в облаке'}};
-  const fail=e=>{clearTimeout(timer);sync.innerHTML='<b>Связь с базой потеряна.</b> Обновите страницу позже.'};
-  let seenP=false,seenD=false;
-  db.collection('products').onSnapshot(s=>{S.products=new Map(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache&&!seenP){seenP=true;done(s)}keepRender()},fail);
-  db.collection('docs').onSnapshot(s=>{S.docs=s.docs.map(d=>({id:d.id,...d.data()})).filter(d=>KIND[d.kind]&&Array.isArray(d.lines)).map(d=>({...d,lines:d.lines.filter(l=>l&&typeof l.pid==='string').map(l=>({pid:l.pid,qty:num(l.qty),price:num(l.price)}))}));if(!s.metadata.fromCache&&!seenD){seenD=true;done(s)}keepRender()},fail);
-})();
-let pending=false;
-function keepRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&a.matches('input,textarea,select')&&a.id!=='q'){pending=true;return}render()}
-main.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!main.contains(document.activeElement)){pending=false;render()}},0));
-}
+// ---------- Настройки ----------
+VIEWS.settings = () => {
+  const sv = (S.settings.services || []).map((s) => ({ ...s }));
+  const v = $("#view");
+  const draw = () => {
+    v.innerHTML = `<div><h1>Настройки</h1><div class="muted">Услуги и цены, которые мастер выбирает при продаже. Мастер цену услуги поменять не может.</div></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;max-width:720px"><h2>Услуги</h2>
+     ${sv.map((s, i) => `<div class="row" style="gap:8px;flex-wrap:nowrap"><input class="f" data-n="${i}" value="${esc(s.name)}"><input class="f" data-p="${i}" inputmode="numeric" value="${s.price}" style="width:120px"><button class="btn sm red" data-del="${i}">✕</button></div>`).join("")}
+     <button class="btn ghost" id="sadd" style="align-self:flex-start">+ Добавить услугу</button>
+     <label class="fl" style="max-width:300px;margin-top:8px">Показывать «Заканчиваются», когда шин осталось не больше<input class="f" id="low" inputmode="numeric" value="${S.settings.lowStock ?? 4}"></label>
+     <button class="btn" id="ssave" style="align-self:flex-start">Сохранить</button></div>`;
+    v.oninput = (e) => { const t = e.target.dataset; if (t.n) sv[t.n].name = e.target.value; if (t.p) sv[t.p].price = +e.target.value || 0; };
+    v.onclick = async (e) => { const t = e.target;
+      if (t.dataset.del) { sv.splice(t.dataset.del, 1); draw(); }
+      if (t.id === "sadd") { sv.push({ name: "", price: 0 }); draw(); }
+      if (t.id === "ssave") { try { await api("settings", { services: sv, lowStock: $("#low").value }); await loadCatalog(); toast("Сохранено"); } catch (er) { toast(er.message, 1); } } };
+  };
+  draw();
+};
+
+if (S.token) start(); else logout();
 </script>
 </body>
 </html>
