@@ -25,6 +25,7 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const int = (v) => Math.round(num(v));
 const money = (v) => Math.round(num(v) * 100) / 100;
 const str = (v, max = 200) => String(v ?? "").trim().slice(0, max);
+const maskPhone = (p) => { const d = String(p || ""); return d.length > 4 ? d.slice(0, -4).replace(/\d/g, "•") + d.slice(-4) : d; };
 const sha = (s) => createHash("sha256").update(String(s)).digest("hex").slice(0, 16);
 
 // ---------- секрет для подписи входа ----------
@@ -162,7 +163,8 @@ const routes = {
     const month = new URL(req.url).searchParams.get("month") || monthKey();
     if (!MONTH_RE.test(month)) bad("Неверный месяц");
     let list = (await st(LOG).get(month, { type: "json" })) || [];
-    if (u.role !== "admin") list = list.filter((o) => o.type === "sale");
+    // Мастер видит только продажи; телефоны клиентов в чужих продажах скрыты
+    if (u.role !== "admin") list = list.filter((o) => o.type === "sale").map((o) => o.by === u.login ? o : { ...o, phone: maskPhone(o.phone) });
     return { month, ops: list };
   },
 
@@ -203,7 +205,7 @@ const routes = {
         id, type: "sale", ...who(u), items, services, discountPct: disc, subtotal, discount, total: subtotal - discount,
         costSum: Math.round(items.reduce((s, i) => s + i.qty * i.cost, 0)),
         channel: str(b.channel, 30) || "Точка", pay: str(b.pay, 30) || "Наличные",
-        client: str(b.client, 80), phone: str(b.phone, 30), car: str(b.car, 60),
+        client: str(b.client, 80), phone: str(b.phone, 30), car: str(b.car, 60), consent: !!b.consent,
         notes: str(b.note, 500) ? [{ ...who(u), text: str(b.note, 500) }] : [],
       };
     });
