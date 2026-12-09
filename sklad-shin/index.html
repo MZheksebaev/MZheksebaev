@@ -368,13 +368,13 @@ VIEWS.sell = () => {
       .sort((a, b) => a.retail - b.retail).slice(0, 40);
     $("#res").innerHTML = list.length ? list.map((p) => { const inC = S.cart.find((c) => c.a === p.a);
       return `<div class="res"><div class="info"><span class="brand">${esc(p.brand)}</span><span class="size">${esc(p.size)}</span>${p.spike ? ' <span class="pill p-gray">шип</span>' : ""}<div class="muted small">${esc(p.name)} · остаток <b>${p.qty}</b></div></div>
-       <div class="price">${tg(p.retail)}</div><button class="btn sm ${inC ? "dark" : ""}" data-add="${esc(p.a)}">${inC ? "✓ " + inC.qty : "+ 4 шт"}</button></div>`; }).join("")
+       <div class="price">${tg(p.retail)}</div><button class="btn sm ${inC ? "dark" : ""}" data-add="${esc(p.a)}">${inC ? "✓ В чеке" : "+ Добавить"}</button></div>`; }).join("")
       : `<div class="muted" style="padding:14px 4px">Нет на складе</div>`;
   };
   const drawCart = () => {
-    const lines = S.cart.map((c, i) => { const p = S.items[c.a]; return `<div class="cartline"><div class="info"><span class="brand">${esc(p.brand)}</span><b>${esc(p.size)}</b><div class="muted small">${tg(c.price ?? p.retail)} × ${c.qty}${c.qty > p.qty ? ' <span class="down">больше, чем на складе</span>' : ""}</div></div>
+    const lines = S.cart.map((c, i) => { const p = S.items[c.a]; return `<div class="cartline"><div class="info"><span class="brand">${esc(p.brand)}</span><b>${esc(p.size)}</b><div class="muted small">${tg(c.price ?? p.retail)} × ${c.qty} · на складе ${p.qty}</div></div>
       ${isAdmin() ? `<input class="f" style="width:96px;padding:6px 8px" data-pr="${i}" inputmode="numeric" value="${c.price ?? p.retail}" title="Цена">` : ""}
-      <span class="qtyb"><button data-m="${i}">−</button><b>${c.qty}</b><button data-p="${i}">+</button></span></div>`; }).join("")
+      <span class="qtyb"><button data-m="${i}">−</button><input class="f" data-q="${i}" inputmode="numeric" value="${c.qty}" style="width:58px;padding:5px 6px;text-align:center;font-weight:700"><button data-p="${i}" ${c.qty >= p.qty ? "disabled style=\"opacity:.35\"" : ""}>+</button></span></div>`; }).join("")
       + S.svc.map((s, i) => `<div class="cartline"><div class="info"><b>${esc(s.name)}</b><div class="muted small">${tg(s.price)} × ${s.qty}</div></div><span class="qtyb"><button data-sm="${i}">−</button><b>${s.qty}</b><button data-sp="${i}">+</button></span></div>`).join("");
     $("#cart").innerHTML = lines || `<div class="muted small">Добавьте шины и услуги</div>`;
     const sub = S.cart.reduce((s, c) => s + c.qty * (c.price ?? S.items[c.a].retail), 0) + S.svc.reduce((s, x) => s + x.qty * x.price, 0);
@@ -386,16 +386,19 @@ VIEWS.sell = () => {
   drawRes(); drawCart();
   $("#q").oninput = (e) => { SALE.q = e.target.value; drawRes(); };
   $("#res").onclick = (e) => { const b = e.target.closest("[data-add]"); if (!b) return; const p = S.items[b.dataset.add];
-    const c = S.cart.find((x) => x.a === p.a); if (c) S.cart = S.cart.filter((x) => x !== c); else S.cart.push({ a: p.a, qty: Math.min(4, p.qty) }); drawRes(); drawCart(); };
+    const c = S.cart.find((x) => x.a === p.a); if (c) S.cart = S.cart.filter((x) => x !== c); else S.cart.push({ a: p.a, qty: 1 }); drawRes(); drawCart(); };
   $("#svc").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const s = S.settings.services[b.dataset.i];
     const ex = S.svc.find((x) => x.name === s.name); if (ex) S.svc = S.svc.filter((x) => x !== ex); else S.svc.push({ ...s, qty: 1 }); drawCart(); };
   $("#cart").onclick = (e) => { const t = e.target.dataset;
     if (t.m) { const c = S.cart[t.m]; if (--c.qty < 1) S.cart.splice(t.m, 1); }
-    else if (t.p) S.cart[t.p].qty++;
+    else if (t.p) { const c = S.cart[t.p]; if (c.qty < S.items[c.a].qty) c.qty++; else return toast("Больше нет на складе: " + S.items[c.a].qty + " шт", 1); }
     else if (t.sm) { const c = S.svc[t.sm]; if (--c.qty < 1) S.svc.splice(t.sm, 1); }
     else if (t.sp) S.svc[t.sp].qty++; else return;
     drawRes(); drawCart(); };
   $("#cart").oninput = (e) => { if (e.target.dataset.pr) { S.cart[e.target.dataset.pr].price = +e.target.value || 0; drawCart(); } };
+  $("#cart").onchange = (e) => { const i = e.target.dataset.q; if (i == null) return; const c = S.cart[i], max = S.items[c.a].qty;
+    let n = parseInt(e.target.value) || 0; if (n > max) { n = max; toast("На складе только " + max + " шт", 1); }
+    if (n < 1) S.cart.splice(i, 1); else c.qty = n; drawRes(); drawCart(); };
   $("#disc").oninput = (e) => { SALE.disc = e.target.value; if (parseFloat(e.target.value) > maxD) toast(`Скидка не больше ${maxD}%`, 1); drawCart(); };
   for (const [id, k] of [["ph", "phone"], ["cl", "client"], ["car", "car"], ["nt", "note"]]) $("#" + id).oninput = (e) => (SALE[k] = e.target.value);
   document.querySelectorAll("[data-k]").forEach((g) => (g.onclick = (e) => { const c = e.target.closest(".chip"); if (!c) return; SALE[g.dataset.k] = c.textContent; g.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); }));
@@ -606,7 +609,7 @@ VIEWS.staff = async () => {
     <label class="fl">Пароль или PIN (минимум 4 символа)<input class="f" name="password" required minlength="4" autocomplete="new-password"></label>
     <button class="btn">Добавить</button></form>
   </div>
-  <div class="card small muted">Главный вход: логин <b>admin</b> и пароль из настройки Netlify <b>SKLAD_PIN</b>. Он нужен, если все пароли забыты. Когда заведёте себе и другу свои логины, поменяйте SKLAD_PIN на новый, который знаете только вы.</div>`;
+  <div class="card small muted">Главный вход — логин <b>admin</b>. Это запасной ключ на случай, если все пароли забыты. Пока главный пароль не задан, работает старый пароль склада — его могли знать и мастера. Нажмите «Задать главный пароль» в строке «Главный вход»: старый пароль сразу перестанет работать.</div>`;
   const draw = async () => {
     try {
       const { users } = await api("users");
@@ -614,7 +617,7 @@ VIEWS.staff = async () => {
        <td><div class="row" style="align-items:center;gap:10px;flex-wrap:nowrap"><div class="av">${esc(initials(u.name))}</div><div><b>${esc(u.name)}</b><div class="muted small">${esc(u.login)}</div></div></div></td>
        <td>${u.role === "admin" ? '<span class="pill p-dark">Управляющий</span>' : '<span class="pill p-warn">Мастер</span>'}</td>
        <td>${u.active ? '<span class="pill p-ok">Работает</span>' : '<span class="pill p-gray">Отключён</span>'}</td>
-       <td class="n">${u.root ? '<span class="muted small">меняется в Netlify</span>' : `<button class="btn sm ghost" data-pw="${esc(u.login)}">Новый пароль</button> <button class="btn sm ${u.active ? "red" : "ghost"}" data-act="${esc(u.login)}" data-on="${u.active ? 0 : 1}">${u.active ? "Отключить" : "Включить"}</button>`}</td></tr>`).join("")}</tbody></table>`;
+       <td class="n">${u.root ? `<button class="btn sm ghost" data-root="1">${u.ownPass ? "Сменить главный пароль" : "Задать главный пароль"}</button>` : `<button class="btn sm ghost" data-pw="${esc(u.login)}">Новый пароль</button> <button class="btn sm ${u.active ? "red" : "ghost"}" data-act="${esc(u.login)}" data-on="${u.active ? 0 : 1}">${u.active ? "Отключить" : "Включить"}</button>`}</td></tr>`).join("")}</tbody></table>`;
     } catch (e) { $("#ul").innerHTML = `<div class="empty down">${esc(e.message)}</div>`; }
   };
   draw();
@@ -623,6 +626,7 @@ VIEWS.staff = async () => {
   $("#ul").onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     try {
+      if (b.dataset.root) { const pw = prompt("Новый главный пароль для входа admin (минимум 6 символов). Старый пароль склада после этого перестанет работать:"); if (!pw) return; await api("users", { login: "admin", password: pw }); toast("Главный пароль изменён. Запомните его!"); }
       if (b.dataset.pw) { const pw = prompt("Новый пароль или PIN (минимум 4 символа):"); if (!pw) return; await api("users", { login: b.dataset.pw, password: pw }); toast("Пароль изменён, старый больше не работает"); }
       if (b.dataset.act) { await api("users", { login: b.dataset.act, active: b.dataset.on === "1" }); toast(b.dataset.on === "1" ? "Включён" : "Отключён — войти больше не сможет"); }
       draw();

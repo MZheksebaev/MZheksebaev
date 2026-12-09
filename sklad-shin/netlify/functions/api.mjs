@@ -53,15 +53,18 @@ const samePass = (pw, salt, hash) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
-// Главный вход: логин admin + пароль из настройки Netlify SKLAD_PIN.
-function rootUser() {
+// Главный вход: логин admin. Пока главный пароль не сменили в программе, работает старый пароль склада (SKLAD_PIN).
+// После смены в программе старый пароль перестаёт работать.
+async function rootUser() {
   const pin = Netlify.env.get("SKLAD_PIN");
   if (!pin) return null;
+  const own = await st(META).get("rootpass", { type: "json" });
+  if (own?.hash) return { login: "admin", name: "Главный вход", role: "admin", active: true, ver: "p" + own.hash.slice(0, 16), root: true, salt: own.salt, hash: own.hash };
   return { login: "admin", name: "Главный вход", role: "admin", active: true, ver: sha(pin), root: true, pin: pin.trim() };
 }
 
 async function loadUser(login) {
-  if (login === "admin") return rootUser();
+  if (login === "admin") return await rootUser();
   if (!LOGIN_RE.test(login)) return null;
   return await st(USERS).get(login, { type: "json" });
 }
@@ -143,7 +146,7 @@ const routes = {
     const b = await readBody(req, 2000);
     const login = str(b.login, 40).toLowerCase(), pw = String(b.password ?? "").trim();
     const u = await loadUser(login);
-    const ok = u && u.active && (u.root ? pw.toLowerCase() === u.pin.toLowerCase() : samePass(pw, u.salt, u.hash));
+    const ok = u && u.active && (u.pin ? pw.toLowerCase() === u.pin.toLowerCase() : samePass(pw, u.salt, u.hash));
     if (!ok) { await new Promise((r) => setTimeout(r, 600)); bad("Неверный логин или пароль", 401); }
     return { token: await makeToken(u.login, u.ver), user: pub(u) };
   },
@@ -331,14 +334,22 @@ const routes = {
     const s = st(USERS);
     const { blobs } = await s.list();
     const list = (await Promise.all(blobs.map((x) => s.get(x.key, { type: "json" })))).filter(Boolean).map(pub);
-    return { users: [pub(rootUser()), ...list] };
+    const root = await rootUser();
+    return { users: [{ ...pub(root), ownPass: !root.pin }, ...list] };
   },
 
   "POST users": async (req, u) => {
     needAdmin(u);
     const b = await readBody(req, 5000);
     const login = str(b.login, 40).toLowerCase();
-    if (login === "admin") bad("Главный вход меняется только в настройках Netlify");
+    if (login === "admin") {
+      const pw = String(b.password ?? "").trim();
+      if (pw.length < 6) bad("Главный пароль — минимум 6 символов");
+      const salt = randomBytes(16).toString("hex");
+      await st(META).setJSON("rootpass", { salt, hash: hashPass(pw, salt), t: new Date().toISOString(), by: u.login });
+      await addLog({ id: newId(), type: "user", ...who(u), login: "admin", name: "Главный вход", role: "admin", active: true, action: "новый главный пароль" });
+      return { ok: true };
+    }
     if (!LOGIN_RE.test(login)) bad("Логин: латинские буквы и цифры, от 2 до 32 символов");
     const s = st(USERS);
     const old = await s.get(login, { type: "json" });
