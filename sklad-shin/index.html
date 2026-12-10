@@ -395,7 +395,7 @@ function editProduct(a) {
 }
 
 // ---------- Продажа ----------
-const SALE = { q: "", disc: 0, channel: "Точка", pay: "Kaspi QR", client: "", phone: "", car: "", note: "", consent: false };
+const SALE = { q: "", disc: 0, channel: "Точка", pay: "Kaspi QR", client: "", phone: "", car: "", note: "" };
 VIEWS.sell = () => {
   const maxD = isAdmin() ? 50 : 5;
   $("#view").innerHTML = `<h1>${L("Новая продажа", "Жаңа сатылым")}</h1>
@@ -413,7 +413,6 @@ VIEWS.sell = () => {
      <label class="fl">${L("Имя клиента", "Клиенттің аты")}<input class="f" id="cl" value="${esc(SALE.client)}"></label>
      <label class="fl">${L("Машина", "Көлік")}<input class="f" id="car" value="${esc(SALE.car)}" placeholder="Toyota Camry"></label>
     </div>
-    <label class="check"><input type="checkbox" id="cons" ${SALE.consent ? "checked" : ""}><span>${L("Клиент согласен получать акции и скидки в WhatsApp/SMS", "Клиент WhatsApp/SMS арқылы акциялар мен жеңілдіктер алуға келіседі")}</span></label>
     <div><div class="muted small" style="margin-bottom:6px">${L("Канал", "Арна")}</div><div class="chips" data-k="channel">${["Точка", "Kaspi", "B2B", "Instagram", "WhatsApp"].map((x) => `<button class="chip ${SALE.channel === x ? "on" : ""}" data-v="${x}">${chName(x)}</button>`).join("")}</div></div>
     <div><div class="muted small" style="margin-bottom:6px">${L("Оплата", "Төлем")}</div><div class="chips" data-k="pay">${["Kaspi QR", "Наличные", "Карта", "Перевод", "Счёт"].map((x) => `<button class="chip ${SALE.pay === x ? "on" : ""}" data-v="${x}">${chName(x)}</button>`).join("")}</div></div>
     <label class="fl">${L("Комментарий", "Түсініктеме")}<textarea class="f" id="nt" rows="2" placeholder="${L("Например: клиент вернётся за балансировкой", "Мысалы: клиент теңгеруге қайта келеді")}">${esc(SALE.note)}</textarea></label>
@@ -462,14 +461,13 @@ VIEWS.sell = () => {
     if (n < 1) S.cart.splice(i, 1); else c.qty = n; drawRes(); drawCart(); };
   $("#disc").oninput = (e) => { SALE.disc = e.target.value; if (parseFloat(e.target.value) > maxD) toast(tr(`Скидка не больше ${maxD}%`), 1); drawCart(); };
   for (const [id, k] of [["ph", "phone"], ["cl", "client"], ["car", "car"], ["nt", "note"]]) $("#" + id).oninput = (e) => (SALE[k] = e.target.value);
-  $("#cons").onchange = (e) => (SALE.consent = e.target.checked);
   document.querySelectorAll("[data-k]").forEach((g) => (g.onclick = (e) => { const c = e.target.closest(".chip"); if (!c) return; SALE[g.dataset.k] = c.dataset.v; g.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); }));
   $("#go").onclick = async () => {
     const btn = $("#go"); btn.disabled = true;
     try {
       const d = await api("sale", { items: S.cart.map((c) => ({ a: c.a, qty: c.qty, price: c.price })), services: S.svc.map((s) => ({ name: s.name, qty: s.qty })),
-        discountPct: parseFloat(String(SALE.disc).replace(",", ".")) || 0, channel: SALE.channel, pay: SALE.pay, client: SALE.client, phone: SALE.phone, car: SALE.car, note: SALE.note, consent: SALE.consent });
-      S.cart = []; S.svc = []; Object.assign(SALE, { q: "", disc: 0, client: "", phone: "", car: "", note: "", consent: false });
+        discountPct: parseFloat(String(SALE.disc).replace(",", ".")) || 0, channel: SALE.channel, pay: SALE.pay, client: SALE.client, phone: SALE.phone, car: SALE.car, note: SALE.note });
+      S.cart = []; S.svc = []; Object.assign(SALE, { q: "", disc: 0, client: "", phone: "", car: "", note: "" });
       await loadCatalog(); delete S.logs[thisMonth()];
       toast(L("Продажа проведена: ", "Сатылым өткізілді: ") + tg(d.op.total)); VIEWS.sell();
     } catch (e) { toast(e.message, 1); btn.disabled = false; }
@@ -622,7 +620,7 @@ function opFull(o) {
   if (o.type === "sale") {
     body = `<div class="small">${o.items.map((i) => `<div><span class="brand">${esc(i.brand)}</span>${esc(i.size)} · ${esc(i.name)} — <b>${i.qty} ${pcs()}</b> × ${fmt(i.price)}</div>`).join("")}
      ${o.services.map((s) => `<div>🔧 ${esc(s.name)} × ${s.qty} — ${fmt(s.price * s.qty)}</div>`).join("")}</div>
-     <div class="muted small">${esc(chName(o.channel))} · ${esc(chName(o.pay))}${o.discountPct ? ` · ${L("скидка", "жеңілдік")} ${o.discountPct}% (−${fmt(o.discount)})` : ""}${o.client || o.phone ? " · " + esc([o.client, o.phone, o.car].filter(Boolean).join(", ")) : ""}${o.consent ? " · ✓ " + L("согласен на акции", "акцияларға келісті") : ""}${isAdmin() ? ` · ${L("прибыль", "пайда")} ${tg(o.total - o.costSum)}` : ""}</div>
+     <div class="muted small">${esc(chName(o.channel))} · ${esc(chName(o.pay))}${o.discountPct ? ` · ${L("скидка", "жеңілдік")} ${o.discountPct}% (−${fmt(o.discount)})` : ""}${o.client || o.phone ? " · " + esc([o.client, o.phone, o.car].filter(Boolean).join(", ")) : ""}${isAdmin() ? ` · ${L("прибыль", "пайда")} ${tg(o.total - o.costSum)}` : ""}</div>
      ${(o.notes || []).map((n) => `<div class="note">💬 ${esc(n.text)} <span class="muted small">— ${esc(n.byName)}, ${dt(n.t)}</span></div>`).join("")}
      <div class="row" style="gap:8px;align-items:center"><input class="f" style="flex:1;min-width:180px;padding:7px 10px" placeholder="${L("Комментарий: например, отдал Triangle вместо Onyx", "Түсініктеме: мысалы, Onyx орнына Triangle берілді")}"><button class="btn sm ghost" data-act="note" data-id="${o.id}">${L("Добавить", "Қосу")}</button>
      ${isAdmin() && !o.canceled ? `<button class="btn sm ghost" data-act="resort" data-id="${o.id}">${L("Пересорт", "Қайта сұрыптау")}</button><button class="btn sm red" data-act="cancel" data-id="${o.id}">${L("Отменить", "Болдырмау")}</button>` : ""}</div>`;
@@ -794,7 +792,7 @@ VIEWS.reports = async () => {
   </div>
   <div class="card" style="padding:0;margin-top:16px"><div style="padding:16px 18px" class="row"><h2>${L("Продажи за период", "Кезеңдегі сатылымдар")}</h2><span class="spacer"></span><span class="muted small">${sales.length}</span></div>
    ${sales.length ? `<div class="tw"><table class="stack"><thead><tr><th>${L("Дата", "Күні")}</th><th>${L("Клиент", "Клиент")}</th><th>${L("Машина", "Көлік")}</th><th>${L("Шины", "Шиналар")}</th><th class="n">${L("Сумма", "Сома")}</th><th>${L("Сотрудник", "Қызметкер")}</th></tr></thead><tbody>
-   ${shown.map((o) => `<tr><td class="small" style="white-space:nowrap">${dt(o.t)}</td><td><b>${esc(o.client || "—")}</b><div class="muted small">${esc(phoneFmt(o.phone))}${o.consent ? " ✓" : ""}</div></td><td class="small">${esc(o.car || "")}</td>
+   ${shown.map((o) => `<tr><td class="small" style="white-space:nowrap">${dt(o.t)}</td><td><b>${esc(o.client || "—")}</b><div class="muted small">${esc(phoneFmt(o.phone))}</div></td><td class="small">${esc(o.car || "")}</td>
      <td class="small">${o.items.map((i) => `<div><span class="brand">${esc(i.brand)}</span>${esc(i.size)} × ${i.qty} · ${fmt(i.price)}</div>`).join("")}${o.services.length ? `<div class="muted">🔧 ${o.services.map((s) => esc(s.name)).join(", ")}</div>` : ""}</td>
      <td class="n"><b>${tg(o.total)}</b>${o.discountPct ? `<div class="muted small">−${o.discountPct}%</div>` : ""}</td><td class="small">${esc(o.byName)}</td></tr>`).join("")}</tbody></table></div>
    ${sales.length > shown.length ? `<div style="padding:14px;text-align:center"><button class="btn ghost" id="rmore">${L("Показать ещё", "Тағы көрсету")} (${sales.length - shown.length})</button></div>` : ""}` : `<div class="empty">${L("Нет продаж за период", "Кезеңде сатылым жоқ")}</div>`}
@@ -809,7 +807,7 @@ function exportReport() {
   // 1. Продажи: строка на каждую шину и услугу
   const lines = [];
   sales.forEach((o) => {
-    const base = { "Дата": day(o), "Время": time(o), "Чек": o.id.split("/")[1], "Клиент": o.client || "", "Телефон": phoneFmt(o.phone), "Машина": o.car || "", "Согласие на акции": o.consent ? "Да" : "Нет", "Сотрудник": o.byName, "Канал": o.channel, "Оплата": o.pay, "Скидка %": o.discountPct || 0 };
+    const base = { "Дата": day(o), "Время": time(o), "Чек": o.id.split("/")[1], "Клиент": o.client || "", "Телефон": phoneFmt(o.phone), "Машина": o.car || "", "Сотрудник": o.byName, "Канал": o.channel, "Оплата": o.pay, "Скидка %": o.discountPct || 0 };
     o.items.forEach((i) => lines.push({ ...base, "Тип": "Шина", "Бренд": i.brand, "Размер": i.size, "Модель": i.name, "Кол-во": i.qty, "Цена": i.price, "Сумма": i.qty * i.price, "Закуп": Math.round(i.qty * i.cost), "Прибыль до скидки": Math.round(i.qty * (i.price - i.cost)) }));
     o.services.forEach((s) => lines.push({ ...base, "Тип": "Услуга", "Бренд": "", "Размер": "", "Модель": s.name, "Кол-во": s.qty, "Цена": s.price, "Сумма": s.qty * s.price, "Закуп": 0, "Прибыль до скидки": s.qty * s.price }));
   });
@@ -817,8 +815,8 @@ function exportReport() {
   const checks = sales.map((o) => ({ "Дата": day(o), "Время": time(o), "Чек": o.id.split("/")[1], "Клиент": o.client || "", "Телефон": phoneFmt(o.phone), "Машина": o.car || "", "Шин": o.items.reduce((a, i) => a + i.qty, 0), "Сумма без скидки": o.subtotal, "Скидка": o.discount, "Итого": o.total, "Прибыль": Math.round(o.total - o.costSum), "Канал": o.channel, "Оплата": o.pay, "Сотрудник": o.byName, "Комментарии": (o.notes || []).map((n) => n.byName + ": " + n.text).join(" | ") }));
   // 3. База клиентов (по номеру телефона)
   const cm = {};
-  sales.forEach((o) => { const k = phoneKey(o.phone); if (!k) return; const c = (cm[k] ||= { "Телефон": phoneFmt(k), "Имя": "", "Машина": "", "Согласие на акции": "Нет", "Первая покупка": day(o), "Последняя покупка": day(o), "Покупок": 0, "Шин куплено": 0, "Сумма покупок": 0, "Размеры": new Set() });
-    c["Имя"] = o.client || c["Имя"]; c["Машина"] = o.car || c["Машина"]; if (o.consent) c["Согласие на акции"] = "Да";
+  sales.forEach((o) => { const k = phoneKey(o.phone); if (!k) return; const c = (cm[k] ||= { "Телефон": phoneFmt(k), "Имя": "", "Машина": "", "Первая покупка": day(o), "Последняя покупка": day(o), "Покупок": 0, "Шин куплено": 0, "Сумма покупок": 0, "Размеры": new Set() });
+    c["Имя"] = o.client || c["Имя"]; c["Машина"] = o.car || c["Машина"];
     c["Последняя покупка"] = day(o); c["Покупок"]++; c["Сумма покупок"] += o.total; o.items.forEach((i) => { c["Шин куплено"] += i.qty; c["Размеры"].add(i.size); }); });
   const clients = Object.values(cm).map((c) => ({ ...c, "Размеры": [...c["Размеры"]].join(", ") })).sort((a, b) => b["Сумма покупок"] - a["Сумма покупок"]);
   // 4. Сотрудники
