@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0F2620">
-<title>IZ · Шины и шиномонтаж</title>
+<title>IZ · Уверенный след на каждом километре</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Crect width='56' height='56' rx='14' fill='%23FFC914'/%3E%3Cg fill='%230F2620'%3E%3Crect x='11' y='13' width='8' height='30' rx='2'/%3E%3Cpath d='M24 13h21v6.5L33 36.5h12V43H23.5v-6.5L35.5 19.5H24z'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rubik:wght@600;700;800&display=swap" rel="stylesheet">
@@ -21,6 +21,7 @@ header{background:var(--dark);color:#fff;padding:0 max(16px,env(safe-area-inset-
 .top{display:flex;align-items:center;gap:12px;height:68px;max-width:1440px;margin:0 auto}
 .logo{display:flex;align-items:center;gap:11px}
 .logo b{font-family:Rubik;font-weight:800;font-size:21px;letter-spacing:1px;display:block;line-height:1}
+.logo .sy{color:var(--y);display:inline}.login .logo .sy{color:#B98A00}
 .logo span{font-size:11px;color:#9FB8B0;letter-spacing:1px;text-transform:uppercase;font-weight:600}
 .spacer{flex:1}
 .user{display:flex;align-items:center;gap:9px;border:1px solid #2A4F45;border-radius:30px;padding:5px 14px 5px 5px;font-size:14px;background:none;cursor:pointer;color:#fff}
@@ -105,7 +106,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FAFBF8}
 @media (max-width:860px){
  .sell{grid-template-columns:1fr}
  .sell>.card:last-child{position:static!important}
- .top{height:60px}.logo span{display:none}.user .nm{display:none}.user{padding:4px}
+ .top{height:60px}.logo span{font-size:9.5px;letter-spacing:.5px;line-height:1.25;display:block;max-width:150px}.lang{flex:none}.login .logo span{max-width:none}.logo span.sy{display:inline}.user .nm{display:none}.user{padding:4px}
  h1{font-size:22px}
  .kpi .v{font-size:23px}
  .hide-m{display:none}
@@ -143,6 +144,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FAFBF8}
 // ---------- язык: русский / казахский ----------
 let LANG = localStorage.getItem("iz_lang") === "kz" ? "kz" : "ru";
 const L = (ru, kz) => (LANG === "kz" ? kz : ru);
+const slogan = () => L('Уверенный <span class="sy">след</span> на каждом километре', 'Әр шақырымдағы сенімді <span class="sy">IZ</span>');
 const MONTHS = { ru: ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"], kz: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"] };
 const MSHORT = { ru: ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"], kz: ["қаң", "ақп", "нау", "сәу", "мам", "мау", "шіл", "там", "қыр", "қаз", "қар", "жел"] };
 const SEASON = { "Зима": "Қыс", "Лето": "Жаз", "Всесезон": "Барлық маусым" };
@@ -222,7 +224,7 @@ const products = () => Object.values(S.items);
 // ---------- вход ----------
 function showLogin(msg) {
   $("#login").innerHTML = `<form class="card" id="loginForm">
-   <div class="row" style="justify-content:space-between;align-items:center"><div class="logo"><svg width="48" height="48"><use href="#iz"/></svg><div><b style="color:var(--dark)">IZ</b><span style="color:var(--body)">${L("Шины и шиномонтаж", "Шиналар және шиномонтаж")}</span></div></div><div class="lang light">${langBtns()}</div></div>
+   <div class="row" style="justify-content:space-between;align-items:center"><div class="logo"><svg width="48" height="48"><use href="#iz"/></svg><div><b style="color:var(--dark)">IZ</b><span style="color:var(--body)">${slogan()}</span></div></div><div class="lang light">${langBtns()}</div></div>
    <h2>${L("Вход в программу", "Бағдарламаға кіру")}</h2>
    <label class="fl">${L("Логин", "Логин")}<input class="f" name="login" autocomplete="username" autocapitalize="none" required></label>
    <label class="fl">${L("Пароль или PIN", "Құпиясөз немесе PIN")}<input class="f" name="password" type="password" autocomplete="current-password" required></label>
@@ -242,7 +244,7 @@ const tabs = () => isAdmin()
   ? [["home", L("Главная", "Басты бет")], ["sell", L("Продажа", "Сату")], ["stock", L("Склад", "Қойма")], ["receipt", L("Приход", "Кіріс")], ["journal", L("Журнал", "Журнал")], ["staff", L("Сотрудники", "Қызметкерлер")], ["reports", L("Отчёты", "Есептер")], ["settings", L("Настройки", "Баптаулар")]]
   : [["sell", L("Продажа", "Сату")], ["stock", L("Склад", "Қойма")], ["journal", L("Продажи", "Сатылымдар")]];
 function paintHeader() {
-  $("#tagline").textContent = L("Шины и шиномонтаж", "Шиналар және шиномонтаж");
+  $("#tagline").innerHTML = slogan();
   $("#langTop").innerHTML = langBtns();
   $("#av").textContent = initials(S.me.name);
   $("#uname").textContent = S.me.name + " · " + (isAdmin() ? L("управляющий", "басқарушы") : L("мастер", "шебер"));
