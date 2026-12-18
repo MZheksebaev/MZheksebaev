@@ -81,7 +81,7 @@ async function auth(req) {
   if (!u || !u.active || u.ver !== p.v) bad("Доступ закрыт, войдите заново", 401);
   return u;
 }
-const pub = (u) => ({ login: u.login, name: u.name, role: u.role, active: u.active, root: !!u.root });
+const pub = (u) => ({ login: u.login, name: u.name, role: u.role, active: u.active, root: !!u.root, branch: u.branch || "" });
 const needAdmin = (u) => { if (u.role !== "admin") bad("Это может только управляющий", 403); };
 
 // ---------- склад: один документ, запись только если никто не успел изменить ----------
@@ -118,10 +118,27 @@ async function updateLog(month, fn) {
 }
 const addLog = (op) => updateLog(op.id.slice(0, 7), (list) => { list.push(op); });
 const who = (u) => ({ by: u.login, byName: u.name, t: new Date().toISOString() });
+// Запись в журнале с тем же id заменяем (передача меняет статус), иначе добавляем
+const putLog = (op) => updateLog(op.id.slice(0, 7), (list) => { const i = list.findIndex((o) => o.id === op.id); if (i >= 0) list[i] = op; else list.push(op); });
+
+// ---------- точки: склад + магазины ----------
+// p.qty — остаток на складе (туда приходит фура), p.st[id] — остаток в магазине
+const SKLAD = "sklad";
+const defaultBranches = () => [{ id: "m1", name: "Магазин 1" }, { id: "m2", name: "Магазин 2" }, { id: "m3", name: "Магазин 3" }];
+const branchList = (cat) => cat.settings?.branches || defaultBranches();
+const isBranch = (cat, id) => branchList(cat).some((b) => b.id === id);
+const isLoc = (cat, id) => id === SKLAD || isBranch(cat, id);
+const locName = (cat, id) => (id === SKLAD ? "Склад" : branchList(cat).find((b) => b.id === id)?.name || id);
+const qAt = (p, loc) => (loc === SKLAD ? p.qty : p.st?.[loc] || 0);
+const addAt = (p, loc, d) => {
+  if (loc === SKLAD) { p.qty += d; return; }
+  p.st ||= {}; p.st[loc] = (p.st[loc] || 0) + d; if (!p.st[loc]) delete p.st[loc];
+};
 
 function defaultSettings() {
   return {
     lowStock: 4,
+    branches: defaultBranches(),
     services: [
       { name: "Шиномонтаж R13–R15, 4 колеса", price: 8000 },
       { name: "Шиномонтаж R16–R17, 4 колеса", price: 10000 },
@@ -155,7 +172,8 @@ const routes = {
 
   "GET catalog": async () => {
     const { data } = await readCatalog();
-    return { items: data.items, settings: data.settings || defaultSettings(), importedAt: data.importedAt || null };
+    const settings = { ...defaultSettings(), ...(data.settings || {}) };
+    return { items: data.items, settings, moves: Object.values(data.moves || {}), importedAt: data.importedAt || null };
   },
 
   "GET log": async (req, u) => {
@@ -163,7 +181,7 @@ const routes = {
     if (!MONTH_RE.test(month)) bad("Неверный месяц");
     let list = (await st(LOG).get(month, { type: "json" })) || [];
     // Мастер видит только продажи; телефоны клиентов в чужих продажах скрыты
-    if (u.role !== "admin") list = list.filter((o) => o.type === "sale").map(({ phone, ...o }) => o);
+    if (u.role !== "admin") list = list.filter((o) => o.type === "sale" || o.type === "transfer").map(({ phone, ...o }) => o);
     return { month, ops: list };
   },
 
@@ -178,16 +196,22 @@ const routes = {
     if (disc < 0 || disc > maxDisc) bad(`Скидка не больше ${maxDisc}%`);
     const id = newId();
     const op = await updateCatalog((cat) => {
+      // мастер продаёт только из своего магазина, управляющий выбирает магазин
+      const loc = u.role === "admin" ? str(b.branch, 20) : u.branch;
+      if (!loc) bad("Вас не привязали к магазину. Обратитесь к управляющему");
+      if (!isBranch(cat, loc)) bad("Магазин не найден");
+      const seen = new Set();
       const items = lines.map((l) => {
         const p = cat.items[str(l.a, 80)];
         const qty = int(l.qty);
         if (!p) bad("Шина не найдена на складе");
+        if (seen.has(p.a)) bad("Шина в чеке дважды"); seen.add(p.a);
         if (qty < 1 || qty > 1000) bad("Неверное количество");
-        if (p.qty < qty) bad(`Не хватает: ${p.name}. На складе ${p.qty} шт`);
+        if (qAt(p, loc) < qty) bad(`Не хватает: ${p.name}. В магазине ${qAt(p, loc)} шт`);
         let price = p.retail;
         if (u.role === "admin" && l.price != null && num(l.price) > 0) price = int(l.price);
         if (!(price > 0)) bad(`У шины ${p.name} нет цены продажи`);
-        return { a: p.a, name: p.name, size: p.size, brand: p.brand, qty, price, cost: p.cost, before: p.qty };
+        return { a: p.a, name: p.name, size: p.size, brand: p.brand, qty, price, cost: p.cost, before: qAt(p, loc) };
       });
       const services = svcIn.map((s) => {
         const def = (cat.settings || defaultSettings()).services.find((x) => x.name === str(s.name));
@@ -195,13 +219,13 @@ const routes = {
         const qty = Math.max(1, Math.min(20, int(s.qty) || 1));
         return { name: def.name, price: def.price, qty };
       });
-      for (const it of items) cat.items[it.a].qty -= it.qty;
+      for (const it of items) addAt(cat.items[it.a], loc, -it.qty);
       const goods = items.reduce((s, i) => s + i.qty * i.price, 0);
       const svc = services.reduce((s, i) => s + i.qty * i.price, 0);
       const subtotal = goods + svc;
       const discount = Math.round((subtotal * disc) / 100);
       return {
-        id, type: "sale", ...who(u), items, services, discountPct: disc, subtotal, discount, total: subtotal - discount,
+        id, type: "sale", ...who(u), branch: loc, branchName: locName(cat, loc), items, services, discountPct: disc, subtotal, discount, total: subtotal - discount,
         costSum: Math.round(items.reduce((s, i) => s + i.qty * i.cost, 0)),
         channel: str(b.channel, 30) || "Точка", pay: str(b.pay, 30) || "Наличные",
         client: str(b.client, 80), phone: str(b.phone, 30), car: str(b.car, 60),
@@ -241,8 +265,8 @@ const routes = {
       if (op.canceled) bad("Продажа уже отменена");
       op.canceled = { ...who(u), reason };
     });
-    await updateCatalog((cat) => { for (const it of sale.items) if (cat.items[it.a]) cat.items[it.a].qty += it.qty; });
-    await addLog({ id: newId(), type: "cancel", ...who(u), sale: id, reason, total: sale.total, items: sale.items.map((i) => ({ a: i.a, name: i.name, qty: i.qty })) });
+    await updateCatalog((cat) => { const loc = sale.branch && isLoc(cat, sale.branch) ? sale.branch : SKLAD; for (const it of sale.items) if (cat.items[it.a]) addAt(cat.items[it.a], loc, it.qty); });
+    await addLog({ id: newId(), type: "cancel", ...who(u), sale: id, reason, branch: sale.branch, branchName: sale.branchName, total: sale.total, items: sale.items.map((i) => ({ a: i.a, name: i.name, qty: i.qty })) });
     return { ok: true };
   },
 
@@ -255,14 +279,21 @@ const routes = {
     const lines = (Array.isArray(b.lines) ? b.lines.slice(0, 50) : []).map((l) => ({ a: str(l.a, 80), delta: int(l.delta) })).filter((l) => l.delta);
     if (!lines.length) bad("Нет изменений");
     const id = newId();
-    const done = await updateCatalog((cat) => lines.map((l) => {
-      const p = cat.items[l.a];
-      if (!p) bad("Шина не найдена");
-      if (p.qty + l.delta < 0) bad(`Остаток ${p.name} не может стать меньше нуля`);
-      const before = p.qty; p.qty += l.delta;
-      return { a: p.a, name: p.name, delta: l.delta, before, after: p.qty };
-    }));
-    const op = { id, type: "adjust", ...who(u), reason, lines: done, sale: str(b.sale, 60) || undefined };
+    const loc = str(b.loc, 20) || SKLAD;
+    let locN = "";
+    const done = await updateCatalog((cat) => {
+      if (!isLoc(cat, loc)) bad("Точка не найдена");
+      locN = locName(cat, loc);
+      return lines.map((l) => {
+        const p = cat.items[l.a];
+        if (!p) bad("Шина не найдена");
+        const before = qAt(p, loc);
+        if (before + l.delta < 0) bad(`Остаток ${p.name} не может стать меньше нуля`);
+        addAt(p, loc, l.delta);
+        return { a: p.a, name: p.name, delta: l.delta, before, after: qAt(p, loc) };
+      });
+    });
+    const op = { id, type: "adjust", ...who(u), reason, loc, locName: locN, lines: done, sale: str(b.sale, 60) || undefined };
     await addLog(op);
     return { ok: true, op };
   },
@@ -324,9 +355,109 @@ const routes = {
     const services = (Array.isArray(b.services) ? b.services.slice(0, 40) : [])
       .map((s) => ({ name: str(s.name, 80), price: Math.max(0, int(s.price)) })).filter((s) => s.name);
     const lowStock = Math.max(0, Math.min(100, int(b.lowStock)));
-    await updateCatalog((cat) => { cat.settings = { ...(cat.settings || defaultSettings()), services, lowStock }; });
+    await updateCatalog((cat) => {
+      const next = { ...defaultSettings(), ...(cat.settings || {}), services, lowStock };
+      if (Array.isArray(b.branches)) {
+        const old = branchList(cat);
+        let max = Math.max(0, ...old.map((x) => parseInt(x.id.slice(1)) || 0));
+        const list = b.branches.slice(0, 20).map((x) => ({ id: old.some((o) => o.id === x.id) ? x.id : "m" + ++max, name: str(x.name, 40) }));
+        if (!list.length) bad("Нужен хотя бы один магазин");
+        if (list.some((x) => !x.name)) bad("Укажите название магазина");
+        if (new Set(list.map((x) => x.name.toLowerCase())).size !== list.length || list.some((x) => x.name.toLowerCase() === "склад")) bad("Названия магазинов должны быть разными");
+        for (const o of old) if (!list.some((x) => x.id === o.id)) {
+          if (Object.values(cat.items).some((p) => p.st?.[o.id] > 0)) bad(`Нельзя удалить «${o.name}»: там есть шины`);
+          if (Object.values(cat.moves || {}).some((m) => m.from === o.id || m.to === o.id)) bad(`Нельзя удалить «${o.name}»: есть незакрытые передачи`);
+        }
+        next.branches = list;
+      }
+      cat.settings = next;
+    });
     await addLog({ id: newId(), type: "settings", ...who(u), services: services.length, lowStock });
     return { ok: true };
+  },
+
+  // ---------- передачи между складом и магазинами ----------
+  // Шины сразу уходят у отправителя и висят «в пути», пока получатель не пересчитает и не нажмёт «Принял»
+  "POST transfer": async (req, u) => {
+    const b = await readBody(req, 100000);
+    const from = str(b.from, 20), to = str(b.to, 20);
+    const lines = Array.isArray(b.items) ? b.items.slice(0, 100) : [];
+    if (!lines.length) bad("Добавьте шины для передачи");
+    const id = newId();
+    const mv = await updateCatalog((cat) => {
+      if (!isLoc(cat, from) || !isLoc(cat, to)) bad("Точка не найдена");
+      if (from === to) bad("Откуда и куда — одна и та же точка");
+      if (u.role !== "admin" && from !== u.branch) bad("Передавать можно только из своего магазина", 403);
+      const seen = new Set();
+      const items = lines.map((l) => {
+        const p = cat.items[str(l.a, 80)], qty = int(l.qty);
+        if (!p) bad("Шина не найдена");
+        if (seen.has(p.a)) bad("Шина в списке дважды"); seen.add(p.a);
+        if (qty < 1 || qty > 5000) bad("Неверное количество");
+        if (qAt(p, from) < qty) bad(`Не хватает: ${p.name}. Там ${qAt(p, from)} шт`);
+        return { a: p.a, name: p.name, size: p.size, brand: p.brand, qty, cost: p.cost, retail: p.retail };
+      });
+      for (const it of items) addAt(cat.items[it.a], from, -it.qty);
+      const m = { id, type: "transfer", ...who(u), from, to, fromName: locName(cat, from), toName: locName(cat, to), items,
+        qty: items.reduce((s, i) => s + i.qty, 0), taker: str(b.taker, 60), note: str(b.note, 300), status: "transit" };
+      (cat.moves ||= {})[id] = m;
+      return m;
+    });
+    await putLog(mv);
+    return { ok: true, op: mv };
+  },
+
+  // Приёмка: получатель пишет, сколько пришло на самом деле
+  "POST accept": async (req, u) => {
+    const b = await readBody(req, 50000);
+    const id = str(b.id, 60), note = str(b.note, 300);
+    const got = new Map((Array.isArray(b.lines) ? b.lines : []).map((l) => [str(l.a, 80), int(l.qty)]));
+    const mv = await updateCatalog((cat) => {
+      const m = cat.moves?.[id];
+      if (!m || m.status !== "transit") bad("Передача не найдена или уже принята", 404);
+      if (u.role !== "admin" && (m.to === SKLAD || m.to !== u.branch)) bad("Принять может только магазин-получатель", 403);
+      for (const it of m.items) {
+        const g = got.has(it.a) ? got.get(it.a) : it.qty;
+        if (g < 0 || g > it.qty) bad(`Принять можно от 0 до ${it.qty} шт: ${it.name}`);
+        it.got = g;
+      }
+      const short = m.items.reduce((s, i) => s + i.qty - i.got, 0);
+      if (short && !note) bad("Напишите, почему пришло меньше");
+      for (const it of m.items) if (it.got && cat.items[it.a]) addAt(cat.items[it.a], m.to, it.got);
+      m.accepted = { ...who(u), note, qty: m.qty - short };
+      m.short = short;
+      m.status = short ? "short" : "done";
+      if (!short) delete cat.moves[id];
+      return m;
+    });
+    await putLog(mv);
+    return { ok: true, op: mv };
+  },
+
+  // Отмена передачи в пути (отправитель или управляющий) и решение по недостаче (управляющий)
+  "POST tresolve": async (req, u) => {
+    const b = await readBody(req, 5000);
+    const id = str(b.id, 60), action = str(b.action, 20), reason = str(b.reason, 300);
+    const mv = await updateCatalog((cat) => {
+      const m = cat.moves?.[id];
+      if (!m) bad("Передача не найдена или уже закрыта", 404);
+      if (action === "cancel") {
+        if (m.status !== "transit") bad("Эту передачу уже приняли");
+        if (u.role !== "admin" && m.by !== u.login) bad("Отменить может только тот, кто отправил", 403);
+        for (const it of m.items) if (cat.items[it.a]) addAt(cat.items[it.a], m.from, it.qty);
+        m.status = "canceled";
+      } else if (action === "return" || action === "writeoff") {
+        needAdmin(u);
+        if (m.status !== "short") bad("По этой передаче нет недостачи");
+        if (action === "return") for (const it of m.items) if (it.qty > it.got && cat.items[it.a]) addAt(cat.items[it.a], m.from, it.qty - it.got);
+        m.status = "done";
+      } else bad("Неверное действие");
+      m.resolved = { ...who(u), action, reason };
+      delete cat.moves[id];
+      return m;
+    });
+    await putLog(mv);
+    return { ok: true, op: mv };
   },
 
   // ---------- сотрудники ----------
@@ -359,6 +490,11 @@ const routes = {
     const next = old ? { ...old } : { login, created: new Date().toISOString(), active: true, ver: randomBytes(6).toString("hex") };
     if (b.name !== undefined) next.name = str(b.name, 60);
     if (b.role !== undefined) next.role = b.role === "admin" ? "admin" : "master";
+    if (b.branch !== undefined) {
+      const br = str(b.branch, 20);
+      if (br) { const { data } = await readCatalog(); if (!isBranch(data, br)) bad("Магазин не найден"); }
+      next.branch = br;
+    }
     if (b.active !== undefined) { next.active = !!b.active; next.ver = randomBytes(6).toString("hex"); }
     if (b.password) {
       const pw = String(b.password).trim();
@@ -371,7 +507,7 @@ const routes = {
     if (!next.name) bad("Укажите имя");
     if (!next.role) next.role = "master";
     await s.setJSON(login, next);
-    await addLog({ id: newId(), type: "user", ...who(u), login, name: next.name, role: next.role, active: next.active, action: b.create ? "создан" : b.password ? "новый пароль" : b.active === false ? "отключён" : b.active === true ? "включён" : "изменён" });
+    await addLog({ id: newId(), type: "user", ...who(u), login, name: next.name, role: next.role, active: next.active, branch: next.branch || "", action: b.create ? "создан" : b.password ? "новый пароль" : b.active === false ? "отключён" : b.active === true ? "включён" : b.branch !== undefined ? "магазин изменён" : "изменён" });
     return { ok: true, user: pub(next) };
   },
 };
