@@ -4,7 +4,7 @@ import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 
 const st = (name) => getStore({ name, consistency: "strong" });
-const CAT = "iz-catalog", LOG = "iz-log", USERS = "iz-users", META = "iz-meta";
+const CAT = "iz-catalog", LOG = "iz-log", USERS = "iz-users", META = "iz-meta", ORD = "iz-orders";
 const LOGIN_RE = /^[a-z0-9_.-]{2,32}$/;
 const MONTH_RE = /^\d{4}-\d{2}$/;
 const MASTER_MAX_DISCOUNT = 5;
@@ -318,6 +318,64 @@ const routes = {
   "POST receipt": async (req, u) => {
     needAdmin(u);
     const b = await readBody(req);
+    const op = await doReceipt(u, b);
+    return { ok: true, op };
+  },
+
+  // ---------- заказ у завода ----------
+  "GET orders": async (req, u) => {
+    needAdmin(u);
+    const s = st(ORD);
+    const { blobs } = await s.list();
+    const list = (await Promise.all(blobs.map((x) => s.get(x.key, { type: "json" })))).filter(Boolean);
+    list.sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    return { orders: list };
+  },
+
+  "POST order": async (req, u) => {
+    needAdmin(u);
+    const b = await readBody(req, 600000);
+    const s = st(ORD);
+    const id = b.id ? str(b.id, 40) : "o" + Date.now().toString(36) + randomBytes(2).toString("hex");
+    if (!/^o[a-z0-9]{6,30}$/.test(id)) bad("Неверный заказ");
+    const old = b.id ? await s.get(id, { type: "json" }) : null;
+    if (b.id && !old) bad("Заказ не найден", 404);
+    if (old?.status === "received") bad("Заказ уже оприходован — менять нельзя");
+    if (b.remove) { if (old?.status !== "draft") bad("Удалить можно только черновик"); await s.delete(id); return { ok: true }; }
+    const lines = (Array.isArray(b.lines) ? b.lines.slice(0, 2000) : []).map((l) => ({
+      a: str(l.a, 80), brand: str(l.brand, 40), name: str(l.name, 160), size: str(l.size, 30), season: str(l.season, 10),
+      spike: !!l.spike, qty: Math.max(0, int(l.qty)), cost: Math.max(0, money(l.cost)), retail: Math.max(0, int(l.retail)),
+    })).filter((l) => l.qty > 0 && l.size);
+    if (!lines.length) bad("В заказе нет шин");
+    const status = b.status === "sent" ? "sent" : "draft";
+    let count = old?.no;
+    if (!count) { const { blobs } = await s.list(); const all = await Promise.all(blobs.map((x) => s.get(x.key, { type: "json" }))); count = Math.max(0, ...all.map((x) => x?.no || 0)) + 1; }
+    const next = { ...(old || { id, no: count, created: new Date().toISOString(), by: u.login, byName: u.name }),
+      supplier: str(b.supplier, 80), note: str(b.note, 500), status, lines, updated: new Date().toISOString(),
+      ...(status === "sent" && old?.status !== "sent" ? { sentAt: new Date().toISOString() } : {}) };
+    await s.setJSON(id, next);
+    return { ok: true, order: next };
+  },
+
+  // Заказ пришёл: пересчитали — шины ложатся на Склад (как обычный приход)
+  "POST orderrecv": async (req, u) => {
+    needAdmin(u);
+    const b = await readBody(req, 200000);
+    const s = st(ORD);
+    const o = await s.get(str(b.id, 40), { type: "json" });
+    if (!o) bad("Заказ не найден", 404);
+    if (o.status === "received") bad("Этот заказ уже оприходован");
+    const facts = Array.isArray(b.facts) ? b.facts : [];
+    const rows = o.lines.map((l, i) => ({ ...l, a: l.a || "IZ-" + sha([l.brand, l.name, l.size].join("|").toLowerCase()).slice(0, 10).toUpperCase(),
+      radius: (l.size.match(/R\s*\d+[A-Z]?/i) || [""])[0].replace(/\s/g, "").toUpperCase(), fact: Math.max(0, int(facts[i] ?? l.qty)) }));
+    const op = await doReceipt(u, { rows, mode: "add", supplier: o.supplier, doc: "Заказ №" + o.no, updatePrices: true });
+    Object.assign(o, { status: "received", receivedAt: new Date().toISOString(), receivedBy: u.name, receiptId: op.id, got: rows.map((r) => r.fact), lines: rows.map(({ fact, radius, ...r }) => r) });
+    await s.setJSON(o.id, o);
+    return { ok: true, op, order: o };
+  },
+};
+
+async function doReceipt(u, b) {
     const mode = b.mode === "set" ? "set" : "add";
     const rows = Array.isArray(b.rows) ? b.rows : [];
     if (!rows.length || rows.length > 5000) bad("Нет строк для прихода");
@@ -346,9 +404,10 @@ const routes = {
     });
     const op = { id, type: "receipt", ...who(u), mode, file: str(b.file, 120), supplier: str(b.supplier, 80), doc: str(b.doc, 60), ...summary };
     await addLog(op);
-    return { ok: true, op };
-  },
+    return op;
+}
 
+const routes2 = {
   "POST settings": async (req, u) => {
     needAdmin(u);
     const b = await readBody(req, 80000);
@@ -513,6 +572,7 @@ const routes = {
     return { ok: true, user: pub(next) };
   },
 };
+Object.assign(routes, routes2);
 
 export default async (req) => {
   try {

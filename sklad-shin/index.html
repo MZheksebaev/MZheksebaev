@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0F2620">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IZ Склад">
 <title>IZ · Уверенный след на каждом километре</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Crect width='56' height='56' rx='14' fill='%23FFC914'/%3E%3Cg fill='%230F2620'%3E%3Crect x='11' y='13' width='8' height='30' rx='2'/%3E%3Cpath d='M24 13h21v6.5L33 36.5h12V43H23.5v-6.5L35.5 19.5H24z'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,7 +23,7 @@ h1,h2,h3{font-family:Rubik,Inter,Arial,sans-serif;margin:0}
 h1{font-size:26px}h2{font-size:19px}h3{font-size:16px}
 .muted{color:var(--body)}.small{font-size:13px}.up{color:var(--green)}.down{color:var(--red)}
 .hidden{display:none!important}
-header{background:var(--dark);color:#fff;padding:0 max(16px,env(safe-area-inset-left));position:sticky;top:0;z-index:20}
+header{background:var(--dark);color:#fff;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-left)) 0;position:sticky;top:0;z-index:20}
 .top{display:flex;align-items:center;gap:12px;height:68px;max-width:1440px;margin:0 auto}
 .logo{display:flex;align-items:center;gap:11px}
 .logo b{font-family:Rubik;font-weight:800;font-size:21px;letter-spacing:1px;display:block;line-height:1}
@@ -174,7 +180,9 @@ const ERRKZ = {
   "Передача не найдена или уже принята": "Тасымал табылмады немесе қабылданған", "Принять может только магазин-получатель": "Тек алушы дүкен қабылдай алады",
   "Напишите, почему пришло меньше": "Неге аз келгенін жазыңыз", "Передача не найдена или уже закрыта": "Тасымал табылмады немесе жабылған", "Эту передачу уже приняли": "Бұл тасымал қабылданып қойған",
   "Отменить может только тот, кто отправил": "Тек жіберген адам болдырмай алады", "По этой передаче нет недостачи": "Бұл тасымалда жетіспеушілік жоқ", "Нужен хотя бы один магазин": "Кемінде бір дүкен керек",
-  "Укажите название магазина": "Дүкен атауын көрсетіңіз", "Названия магазинов должны быть разными": "Дүкен атаулары әртүрлі болуы керек",
+  "Укажите название магазина": "Дүкен атауын көрсетіңіз", "Неверный заказ": "Тапсырыс қате", "Заказ не найден": "Тапсырыс табылмады",
+  "Заказ уже оприходован — менять нельзя": "Тапсырыс кіріске алынған — өзгертуге болмайды", "Удалить можно только черновик": "Тек жобаны жоюға болады",
+  "В заказе нет шин": "Тапсырыста шина жоқ", "Этот заказ уже оприходован": "Бұл тапсырыс кіріске алынған", "Названия магазинов должны быть разными": "Дүкен атаулары әртүрлі болуы керек",
 };
 const tr = (m) => { if (LANG !== "kz") return m; if (ERRKZ[m]) return ERRKZ[m];
   let x; if ((x = m.match(/^Скидка не больше (\d+)%$/))) return `Жеңілдік ${x[1]}%-дан аспайды`;
@@ -282,7 +290,7 @@ function logout(msg) {
   $("#app").classList.add("hidden"); $("#login").classList.remove("hidden"); showLogin(msg);
 }
 const tabs = () => isAdmin()
-  ? [["home", L("Главная", "Басты бет")], ["sell", L("Продажа", "Сату")], ["stock", L("Склад", "Қойма")], ["receipt", L("Приход", "Кіріс")], ["journal", L("Журнал", "Журнал")], ["staff", L("Сотрудники", "Қызметкерлер")], ["branches", L("Филиалы", "Филиалдар") + badge()], ["reports", L("Отчёты", "Есептер")], ["settings", L("Настройки", "Баптаулар")]]
+  ? [["home", L("Главная", "Басты бет")], ["sell", L("Продажа", "Сату")], ["stock", L("Склад", "Қойма")], ["receipt", L("Приход", "Кіріс")], ["order", L("Заказ у завода", "Зауытқа тапсырыс")], ["journal", L("Журнал", "Журнал")], ["staff", L("Сотрудники", "Қызметкерлер")], ["branches", L("Филиалы", "Филиалдар") + badge()], ["reports", L("Отчёты", "Есептер")], ["settings", L("Настройки", "Баптаулар")]]
   : [["sell", L("Продажа", "Сату")], ["stock", L("Склад", "Қойма")], ["moves", L("Передачи", "Тасымалдар") + badge()], ["journal", L("Продажи", "Сатылымдар")]];
 const badge = () => (attention() ? `<span class="dot">${attention()}</span>` : "");
 function paintHeader() {
@@ -662,6 +670,125 @@ VIEWS.receipt = () => {
     } catch (e) { toast(e.message, 1); b.disabled = false; }
   };
 };
+
+// ---------- Заказ у завода ----------
+const ORD = { list: null, cur: null, q: "", season: "Лето", low: false, page: 0 };
+const ordStatus = (s) => s === "received" ? `<span class="pill p-ok">${L("оприходован", "кіріске алынды")}</span>` : s === "sent" ? `<span class="pill p-warn">${L("отправлен заводу", "зауытқа жіберілді")}</span>` : `<span class="pill p-gray">${L("черновик", "жоба")}</span>`;
+const ordSum = (o, k = "cost") => o.lines.reduce((s, l) => s + l.qty * (l[k] || 0), 0);
+const ordQty = (o) => o.lines.reduce((s, l) => s + l.qty, 0);
+const stores = (p) => Object.values(p.st || {}).reduce((a, b) => a + b, 0);
+VIEWS.order = async () => {
+  const v = $("#view");
+  if (!ORD.list) { v.innerHTML = `<h1>${L("Заказ у завода", "Зауытқа тапсырыс")}</h1><div class="muted">${L("Загружаю…", "Жүктелуде…")}</div>`;
+    try { ORD.list = (await api("orders")).orders; } catch (e) { return toast(e.message, 1); } }
+  if (!ORD.cur) return drawOrderList(v);
+  drawOrder(v);
+};
+function drawOrderList(v) {
+  v.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h1>${L("Заказ у завода", "Зауытқа тапсырыс")}</h1><div class="muted">${L("Собираете список шин, выгружаете Excel для завода. Когда фура придёт — пересчитали и одной кнопкой положили на Склад.", "Шиналар тізімін жинайсыз, зауытқа Excel жібересіз. Фура келгенде — санап, бір батырмамен Қоймаға саласыз.")}</div></div>
+   <button class="btn" id="onew">+ ${L("Новый заказ", "Жаңа тапсырыс")}</button></div>
+   ${ORD.list.length ? `<div class="card" style="padding:0"><table><thead><tr><th>№</th><th>${L("Дата", "Күні")}</th><th>${L("Завод", "Зауыт")}</th><th>${L("Статус", "Күйі")}</th><th class="n">${L("Шин", "Шина")}</th><th class="n">${L("Сумма закупа", "Сатып алу сомасы")}</th><th></th></tr></thead><tbody>
+    ${ORD.list.map((o) => `<tr class="click" data-o="${o.id}"><td><b>${o.no}</b></td><td>${new Date(o.created).toLocaleDateString("ru-RU")}</td><td>${esc(o.supplier || "—")}</td><td>${ordStatus(o.status)}</td><td class="n">${fmt(ordQty(o))}</td><td class="n">${tg(ordSum(o))}</td><td class="n"><button class="btn sm ghost">${L("Открыть", "Ашу")}</button></td></tr>`).join("")}</tbody></table></div>`
+    : `<div class="card" style="text-align:center;padding:40px"><div style="font-size:40px">📦</div><b>${L("Заказов пока нет", "Тапсырыстар әзірге жоқ")}</b><div class="muted">${L("Нажмите «Новый заказ», чтобы собрать летний заказ.", "Жазғы тапсырысты жинау үшін «Жаңа тапсырыс» басыңыз.")}</div></div>`}`;
+  $("#onew").onclick = () => { ORD.cur = { lines: [], supplier: "", note: "", status: "draft" }; VIEWS.order(); };
+  v.querySelectorAll("[data-o]").forEach((r) => (r.onclick = () => { ORD.cur = JSON.parse(JSON.stringify(ORD.list.find((o) => o.id === r.dataset.o))); VIEWS.order(); }));
+}
+function drawOrder(v) {
+  const o = ORD.cur, ro = o.status === "received";
+  const lineHave = (l) => { const p = l.a && S.items[l.a]; return p ? T(p) : 0; };
+  const seasons = [...new Set(["Лето", "Зима", "Всесезон", ...products().map((p) => p.season).filter(Boolean)])];
+  v.innerHTML = `<button class="btn sm ghost" id="oback" style="align-self:flex-start">← ${L("Все заказы", "Барлық тапсырыстар")}</button>
+  <div class="row" style="justify-content:space-between;align-items:flex-end"><div><h1>${o.no ? L("Заказ №", "Тапсырыс №") + o.no : L("Новый заказ", "Жаңа тапсырыс")} ${ordStatus(o.status)}</h1>
+   ${ro ? `<div class="muted">${L("Оприходован", "Кіріске алынды")} ${new Date(o.receivedAt).toLocaleDateString("ru-RU")} · ${esc(o.receivedBy || "")}</div>` : ""}</div>
+   <div class="row" style="gap:8px">
+    <button class="btn ghost" id="oxls">⬇ ${L("Excel для завода", "Зауытқа Excel")}</button>
+    ${ro ? "" : `<button class="btn ghost" id="osave">${L("Сохранить", "Сақтау")}</button>
+    ${o.status === "sent" ? `<button class="btn" id="orecv">📦 ${L("Пришёл — оприходовать", "Келді — кіріске алу")}</button>` : `<button class="btn" id="osent">${L("Отправлен заводу", "Зауытқа жіберілді")}</button>`}`}
+   </div></div>
+  <div class="card row" style="gap:14px;align-items:flex-end">
+   <label class="fl" style="flex:1;min-width:200px">${L("Завод / поставщик", "Зауыт / жеткізуші")}<input class="f" id="osup" value="${esc(o.supplier)}" ${ro ? "disabled" : ""} placeholder="${L("Например: завод в Китае", "Мысалы: Қытайдағы зауыт")}"></label>
+   <label class="fl" style="flex:2;min-width:240px">${L("Комментарий", "Түсініктеме")}<input class="f" id="onote" value="${esc(o.note)}" ${ro ? "disabled" : ""} placeholder="${L("Сроки, условия оплаты, доставка", "Мерзімі, төлем шарттары, жеткізу")}"></label>
+  </div>
+  <div class="kpis"><div><div class="l">${L("Позиций", "Позиция")}</div><div class="v" id="k1"></div></div><div><div class="l">${L("Шин", "Шина")}</div><div class="v" id="k2"></div></div><div><div class="l">${L("Сумма закупа", "Сатып алу сомасы")}</div><div class="v" id="k3"></div></div><div><div class="l">${L("По рознице", "Бөлшек бағамен")}</div><div class="v" id="k4"></div></div></div>
+  <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>${L("Шина", "Шина")}</th><th class="n">${L("Есть сейчас", "Қазір бар")}</th><th class="n">${L("Заказать", "Тапсырыс")}</th>${ro ? `<th class="n">${L("Пришло", "Келді")}</th>` : ""}<th class="n">${L("Закуп, ₸", "Сатып алу, ₸")}</th><th class="n">${L("Розница, ₸", "Бөлшек, ₸")}</th><th class="n">${L("Сумма", "Сома")}</th>${ro ? "" : "<th></th>"}</tr></thead><tbody id="olines"></tbody></table></div>
+  ${ro ? "" : `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2>${L("Что добавить в заказ", "Тапсырысқа не қосамыз")}</h2><button class="btn sm ghost" id="onewt">+ ${L("Новая шина, которой нет в программе", "Бағдарламада жоқ жаңа шина")}</button></div>
+   <div class="row" style="gap:10px;margin:10px 0">
+    <input class="f" id="oq" value="${esc(ORD.q)}" placeholder="🔍 ${L("Размер, бренд или модель: 205/55 R16", "Өлшем, бренд немесе модель: 205/55 R16")}" style="flex:1;min-width:220px">
+    <div class="seg dk" id="oseas">${["", ...seasons].map((x) => `<button data-s="${x}" class="${ORD.season === x ? "on" : ""}">${x ? esc(x) : L("Все", "Барлығы")}</button>`).join("")}</div>
+    <button class="chip ${ORD.low ? "on" : ""}" id="olow">${L("Мало осталось", "Аз қалды")} (≤ ${S.settings.lowStock ?? 4})</button>
+   </div><div id="ores"></div></div>`}`;
+  const kp = () => { $("#k1").textContent = o.lines.length; $("#k2").textContent = fmt(ordQty(o)) + " " + pcs(); $("#k3").textContent = tg(ordSum(o)); $("#k4").textContent = tg(ordSum(o, "retail")); };
+  const inp = (i, k, w = 90) => ro ? `<td class="n">${fmt(o.lines[i][k])}</td>` : `<td class="n"><input class="f" data-l="${i}" data-k="${k}" inputmode="numeric" value="${o.lines[i][k] || ""}" style="width:${w}px;text-align:right;padding:6px 8px"></td>`;
+  const drawLines = () => {
+    $("#olines").innerHTML = o.lines.length ? o.lines.map((l, i) => `<tr><td><span class="brand">${esc(l.brand)}</span> <b class="size">${esc(l.size)}</b>${l.spike ? ' <span class="pill p-gray">шип</span>' : ""}${l.a ? "" : ` <span class="pill p-warn">${L("новая", "жаңа")}</span>`}<div class="muted small">${esc(l.name)}${l.season ? " · " + esc(l.season) : ""}</div></td>
+      <td class="n">${l.a ? fmt(lineHave(l)) : "—"}</td>${inp(i, "qty", 70)}${ro ? `<td class="n"><b style="${(o.got?.[i] ?? l.qty) < l.qty ? "color:var(--red)" : ""}">${fmt(o.got?.[i] ?? l.qty)}</b></td>` : ""}${inp(i, "cost", 100)}${inp(i, "retail", 100)}<td class="n" data-sum="${i}">${tg(l.qty * l.cost)}</td>${ro ? "" : `<td><button class="btn sm red" data-del="${i}">✕</button></td>`}</tr>`).join("")
+      : `<tr><td colspan="7" class="muted" style="padding:22px;text-align:center">${L("Заказ пустой. Найдите шину выше и нажмите «+ В заказ».", "Тапсырыс бос. Жоғарыдан шинаны тауып, «+ Тапсырысқа» басыңыз.")}</td></tr>`;
+    kp();
+  };
+  const drawRes = () => {
+    const el = $("#ores"); if (!el) return;
+    const toks = ORD.q.split(/\s+/).map(norm).filter(Boolean), low = S.settings.lowStock ?? 4;
+    if (!toks.length && !ORD.low) { el.innerHTML = `<div class="muted small">${L("Начните вводить размер или нажмите «Мало осталось» — покажу шины, которые пора докупить.", "Өлшемді енгізіңіз немесе «Аз қалды» басыңыз — сатып алатын шиналарды көрсетемін.")}</div>`; return; }
+    const list = products().filter((p) => (!ORD.season || p.season === ORD.season) && (!ORD.low || T(p) <= low) && toks.every((t) => (p._k ||= norm(p.size + " " + p.brand + " " + p.name + " " + p.a)).includes(t)))
+      .sort((a, b) => T(a) - T(b) || String(a.size).localeCompare(b.size));
+    const pg = list.slice(0, 15);
+    el.innerHTML = pg.length ? `<table><thead><tr><th>${L("Шина", "Шина")}</th><th class="n">${L("Склад", "Қойма")}</th><th class="n">${L("Магазины", "Дүкендер")}</th><th class="n">${L("Всего", "Барлығы")}</th><th class="n">${L("Закуп", "Сатып алу")}</th><th></th></tr></thead><tbody>
+      ${pg.map((p) => { const inO = o.lines.some((l) => l.a === p.a); return `<tr><td><span class="brand">${esc(p.brand)}</span> <b class="size">${esc(p.size)}</b><div class="muted small">${esc(p.name)} · ${esc(p.season)}</div></td><td class="n">${p.qty}</td><td class="n">${stores(p)}</td><td class="n"><b style="${T(p) <= low ? "color:var(--red)" : ""}">${T(p)}</b></td><td class="n">${tg(p.cost)}</td>
+        <td class="n"><button class="btn sm ${inO ? "dark" : ""}" data-add="${esc(p.a)}">${inO ? "✓ " + L("В заказе", "Тапсырыста") : "+ " + L("В заказ", "Тапсырысқа")}</button></td></tr>`; }).join("")}</tbody></table>
+      ${list.length > 15 ? `<div class="muted small" style="padding:8px">${L("Показаны первые 15 из", "Алғашқы 15 көрсетілді, барлығы")} ${list.length}. ${L("Уточните поиск.", "Іздеуді нақтылаңыз.")}</div>` : ""}`
+      : `<div class="muted" style="padding:10px">${L("Ничего не нашлось. Если такой шины ещё нет в программе — нажмите «+ Новая шина».", "Ештеңе табылмады. Мұндай шина бағдарламада жоқ болса — «+ Жаңа шина» басыңыз.")}</div>`;
+  };
+  drawLines(); drawRes();
+  const collect = () => { o.supplier = $("#osup").value; o.note = $("#onote").value; };
+  const save = async (status) => { collect(); if (!o.lines.length) return toast(L("В заказе нет шин", "Тапсырыста шина жоқ"), 1);
+    try { const d = await api("order", { id: o.id, supplier: o.supplier, note: o.note, lines: o.lines, status: status || o.status });
+      ORD.cur = d.order; ORD.list = null; toast(status === "sent" ? L("Заказ отмечен как отправленный", "Тапсырыс жіберілді деп белгіленді") : L("Заказ сохранён", "Тапсырыс сақталды")); VIEWS.order(); } catch (e) { toast(e.message, 1); } };
+  $("#oback").onclick = () => { ORD.cur = null; ORD.list = null; VIEWS.order(); };
+  $("#oxls").onclick = () => { if (!o.lines.length) return toast(L("В заказе нет шин", "Тапсырыста шина жоқ"), 1); exportOrder(o); };
+  if (ro) return;
+  $("#osave").onclick = () => save();
+  const sb = $("#osent"); if (sb) sb.onclick = () => save("sent");
+  const rb = $("#orecv"); if (rb) rb.onclick = () => receiveOrder(o);
+  $("#oq").oninput = (e) => { ORD.q = e.target.value; drawRes(); };
+  $("#oseas").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; ORD.season = b.dataset.s; $("#oseas").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); drawRes(); };
+  $("#olow").onclick = (e) => { ORD.low = !ORD.low; e.target.classList.toggle("on", ORD.low); drawRes(); };
+  $("#ores").onclick = (e) => { const b = e.target.closest("[data-add]"); if (!b) return; const p = S.items[b.dataset.add], i = o.lines.findIndex((l) => l.a === p.a);
+    if (i >= 0) o.lines.splice(i, 1); else o.lines.push({ a: p.a, brand: p.brand, name: p.name, size: p.size, season: p.season, spike: !!p.spike, qty: 4, cost: p.cost, retail: p.retail });
+    drawLines(); drawRes(); };
+  $("#olines").oninput = (e) => { const t = e.target.dataset; if (!t.l) return; o.lines[t.l][t.k] = Math.max(0, parseFloat(String(e.target.value).replace(",", ".")) || 0);
+    const c = v.querySelector(`[data-sum="${t.l}"]`); if (c) c.textContent = tg(o.lines[t.l].qty * o.lines[t.l].cost); kp(); };
+  $("#olines").onclick = (e) => { const d = e.target.dataset.del; if (d == null) return; o.lines.splice(d, 1); drawLines(); drawRes(); };
+  $("#onewt").onclick = () => modal(`<h2>${L("Новая шина", "Жаңа шина")}</h2><div class="muted small" style="margin-bottom:10px">${L("Которой ещё нет в программе. Когда заказ придёт, она сама появится на Складе.", "Бағдарламада әлі жоқ шина. Тапсырыс келгенде Қоймада өзі пайда болады.")}</div>
+    <div class="grid2"><label class="fl">${L("Бренд", "Бренд")}<input class="f" id="nb" placeholder="Triangle"></label><label class="fl">${L("Размер", "Өлшем")}<input class="f" id="ns" placeholder="205/55 R16"></label>
+    <label class="fl" style="grid-column:1/-1">${L("Модель", "Модель")}<input class="f" id="nm" placeholder="TR918 91V"></label>
+    <label class="fl">${L("Сезон", "Маусым")}<select class="f" id="nse">${["Лето", "Зима", "Всесезон"].map((x) => `<option>${x}</option>`).join("")}</select></label><label class="fl">${L("Количество", "Саны")}<input class="f" id="nq" inputmode="numeric" value="4"></label>
+    <label class="fl">${L("Закуп, ₸", "Сатып алу, ₸")}<input class="f" id="nc" inputmode="numeric"></label><label class="fl">${L("Розница, ₸", "Бөлшек, ₸")}<input class="f" id="nr" inputmode="numeric"></label></div>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost" data-close>${L("Отмена", "Болдырмау")}</button><button class="btn" id="nok">${L("Добавить в заказ", "Тапсырысқа қосу")}</button></div>`, (m, close) => {
+    m.querySelector("#nok").onclick = () => { const g = (id) => m.querySelector(id).value.trim();
+      let size = g("#ns").toUpperCase().replace(/\s*R\s*/, " R"); if (!/^\d{3}\/\d{2} R\d{2}/.test(size)) return toast(L("Размер в виде 205/55 R16", "Өлшем 205/55 R16 түрінде"), 1);
+      if (!g("#nb")) return toast(L("Укажите бренд", "Брендті көрсетіңіз"), 1);
+      o.lines.push({ a: "", brand: g("#nb"), name: g("#nm"), size, season: g("#nse"), spike: false, qty: parseInt(g("#nq")) || 4, cost: +g("#nc") || 0, retail: +g("#nr") || 0 }); close(); drawLines(); };
+  });
+}
+function receiveOrder(o) {
+  modal(`<h2>${L("Заказ пришёл — пересчитайте", "Тапсырыс келді — санаңыз")}</h2><div class="muted small" style="margin-bottom:10px">${L("Впишите, сколько шин реально пришло. Шины лягут на Склад, в журнале будет приход «Заказ №", "Шынымен қанша шина келгенін жазыңыз. Шиналар Қоймаға түседі, журналда «Тапсырыс №")}${o.no}».</div>
+   <div style="max-height:55vh;overflow:auto"><table><thead><tr><th>${L("Шина", "Шина")}</th><th class="n">${L("Заказали", "Тапсырыс")}</th><th class="n">${L("Пришло", "Келді")}</th></tr></thead><tbody>
+   ${o.lines.map((l, i) => `<tr><td><span class="brand">${esc(l.brand)}</span> <b>${esc(l.size)}</b><div class="muted small">${esc(l.name)}</div></td><td class="n">${l.qty}</td><td class="n"><input class="f" data-f="${i}" inputmode="numeric" value="${l.qty}" style="width:70px;text-align:right;padding:6px 8px"></td></tr>`).join("")}</tbody></table></div>
+   <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost" data-close>${L("Отмена", "Болдырмау")}</button><button class="btn" id="rok">${L("Положить на Склад", "Қоймаға салу")}</button></div>`, (m, close) => {
+    m.querySelector("#rok").onclick = async (e) => { e.target.disabled = true;
+      const facts = [...m.querySelectorAll("[data-f]")].map((x) => Math.max(0, parseInt(x.value) || 0));
+      try { const d = await api("orderrecv", { id: o.id, facts }); await loadCatalog(); close(); ORD.cur = d.order; ORD.list = null;
+        toast(L("На Склад положено: ", "Қоймаға салынды: ") + fmt(d.op.qty) + " " + pcs()); VIEWS.order(); } catch (er) { e.target.disabled = false; toast(er.message, 1); } };
+  });
+}
+function exportOrder(o) {
+  if (!window.XLSX) return toast(L("Подождите секунду и попробуйте ещё раз", "Бір секунд күтіп, қайта көріңіз"), 1);
+  const rows = o.lines.map((l, i) => ({ "№": i + 1, Бренд: l.brand, Модель: l.name, Размер: l.size, Сезон: l.season, Шип: l.spike ? "да" : "", "Кол-во": l.qty, "Цена закупа": l.cost, Сумма: Math.round(l.qty * l.cost) }));
+  rows.push({ "№": "", Бренд: "ИТОГО", Модель: "", Размер: "", Сезон: "", Шип: "", "Кол-во": ordQty(o), "Цена закупа": "", Сумма: Math.round(ordSum(o)) });
+  const ws = XLSX.utils.json_to_sheet(rows); ws["!cols"] = [{ wch: 5 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 10 }, { wch: 6 }, { wch: 9 }, { wch: 13 }, { wch: 14 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Заказ");
+  saveXlsx(wb, `IZ_zakaz_${o.no || "novyi"}_${today()}.xlsx`);
+}
 
 // ---------- Журнал ----------
 let JM = thisMonth(), JT = "";
