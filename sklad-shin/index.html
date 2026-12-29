@@ -123,6 +123,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FAFBF8}
  .grid2{grid-template-columns:1fr}
  .kpis>div{border-right:0;border-bottom:1px solid var(--line)}
 }
+.carbox{background:var(--cream);border-radius:12px;padding:12px;margin:12px 0 4px}.chip.dim{color:#8A9692;background:#F3F4F1}
 </style>
 </head>
 <body>
@@ -145,6 +146,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FAFBF8}
 </div>
 
 <script src="xlsx.full.min.js" defer></script>
+<script src="cars.js"></script>
 <script>
 "use strict";
 // ---------- язык: русский / казахский ----------
@@ -242,6 +244,18 @@ const BR = () => S.settings.branches || [];
 const LOCS = () => [SKLAD, ...BR().map((b) => b.id)];
 const locName = (id, fb) => (id === SKLAD ? L("Склад", "Қойма") : BR().find((b) => b.id === id)?.name || fb || id);
 const qAt = (p, loc) => (loc === SKLAD ? p.qty : p.st?.[loc] || 0);
+// ---------- поиск по машине ----------
+const carList = () => {
+  if (S._cars && S._carsSrc === S.settings.cars) return S._cars;
+  const own = String(S.settings.cars || "").split("\n").map((l) => { const [n, sz] = l.split("|"); return { brand: "", model: (n || "").trim(), gen: L("добавлено вручную", "қолмен қосылған"), alias: "", sizes: (sz || "").split(/[,;]/).map((x) => x.trim().toUpperCase().replace(/\s*R\s*/, " R")).filter(Boolean), own: 1 }; }).filter((c) => c.model && c.sizes.length);
+  S._carsSrc = S.settings.cars;
+  return (S._cars = [...own, ...(window.IZ_CARS || [])].map((c) => ({ ...c, _k: norm([c.brand, c.model, c.gen, c.alias].join(" ")) })));
+};
+const findCars = (q) => {
+  const toks = q.split(/\s+/).map(norm).filter(Boolean);
+  if (!toks.length || !toks.some((t) => /[a-zа-яәғқңөұүһі]/.test(t))) return [];
+  return carList().filter((c) => toks.every((t) => c._k.includes(t))).slice(0, 6);
+};
 const T = (p) => p.qty + Object.values(p.st || {}).reduce((a, b) => a + b, 0);
 const sellLoc = () => (isAdmin() ? (BR().some((b) => b.id === S.sb) ? S.sb : BR()[0]?.id) : S.me.branch);
 const where = (p, mine) => LOCS().map((l) => { const q = qAt(p, l); return `<span class="wh ${l === mine ? "me" : ""} ${q ? "" : "z"}">${esc(locName(l))} <b>${q || "—"}</b></span>`; }).join("");
@@ -456,7 +470,7 @@ VIEWS.sell = () => {
      : `<span class="pill p-dark" style="font-size:14px;padding:6px 14px">${esc(locName(loc))}</span>`}</div>
   <div class="sell">
    <div class="card" style="padding:14px 16px">
-    <input class="f" id="q" placeholder="🔍 ${L("Размер шины: 185/65 R15 или 1856515", "Шина өлшемі: 185/65 R15 немесе 1856515")}" value="${esc(SALE.q)}" autocomplete="off" style="border-color:var(--dark);font-size:16px">
+    <input class="f" id="q" placeholder="🔍 ${L("Размер или машина: 185/65 R15, Camry 70", "Өлшем немесе көлік: 185/65 R15, Camry 70")}" value="${esc(SALE.q)}" autocomplete="off" style="border-color:var(--dark);font-size:16px">
     <div id="res"></div>
     <h3 style="margin:18px 0 8px">${L("Услуги", "Қызметтер")}</h3><div class="chips" id="svc">${(S.settings.services || []).map((s, i) => `<button class="chip" data-i="${i}">${esc(s.name)} · ${fmt(s.price)}</button>`).join("") || `<span class="muted small">${L("Услуги задаются во вкладке «Настройки»", "Қызметтер «Баптаулар» бөлімінде орнатылады")}</span>`}</div>
    </div>
@@ -478,13 +492,19 @@ VIEWS.sell = () => {
   </div>`;
   const drawRes = () => {
     const toks = SALE.q.split(/\s+/).map(norm).filter(Boolean);
-    if (!toks.length) { $("#res").innerHTML = `<div class="muted small" style="padding:14px 4px">${L("Начните вводить размер — покажу, что есть на складе.", "Өлшемді енгізе бастаңыз — қоймада барын көрсетемін.")}</div>`; return; }
+    if (!toks.length) { $("#res").innerHTML = `<div class="muted small" style="padding:14px 4px">${L("Введите размер (205/55 R16) или машину (Camry 70, Sportage) — покажу, что есть.", "Өлшемді (205/55 R16) немесе көлікті (Camry 70, Sportage) жазыңыз — барын көрсетемін.")}</div>`; return; }
+    const cars = findCars(SALE.q);
+    const bySize = (sz) => products().filter((p) => p.size === sz);
+    const carsHtml = cars.map((c) => `<div class="carbox"><b>${esc((c.brand + " " + c.model).trim())}</b> <span class="muted small">${esc(c.gen)}</span>
+      <div class="chips" style="margin-top:8px">${c.sizes.map((sz) => { const ps = bySize(sz), here = ps.reduce((s, p) => s + qAt(p, loc), 0), all = ps.reduce((s, p) => s + T(p), 0);
+        return `<button class="chip ${here ? "" : "dim"}" data-sz="${esc(sz)}" data-car="${esc((c.brand + " " + c.model).trim())}">${esc(sz)} · ${here ? `<b>${here}</b> ${pcs()}` : all ? L("у вас нет, есть в других", "сізде жоқ, басқада бар") : L("нет", "жоқ")}</button>`; }).join("")}</div></div>`).join("")
+      + (cars.length ? `<div class="muted small" style="margin:2px 4px 8px">${L("Это заводские размеры. Сверьте с шиной на машине клиента.", "Бұл зауыттық өлшемдер. Клиенттің көлігіндегі шинамен салыстырыңыз.")}</div>` : "");
     const list = products().filter((p) => T(p) > 0 && toks.every((t) => (p._k ||= norm(p.size + " " + p.brand + " " + p.name + " " + p.a)).includes(t)))
       .sort((a, b) => (qAt(b, loc) > 0) - (qAt(a, loc) > 0) || a.retail - b.retail).slice(0, 40);
-    $("#res").innerHTML = list.length ? list.map((p) => { const inC = S.cart.find((c) => c.a === p.a), q = qAt(p, loc);
+    $("#res").innerHTML = carsHtml + (list.length ? list.map((p) => { const inC = S.cart.find((c) => c.a === p.a), q = qAt(p, loc);
       return `<div class="res" ${q ? "" : 'style="opacity:.75"'}><div class="info"><span class="brand">${esc(p.brand)}</span><span class="size">${esc(p.size)}</span>${p.spike ? ' <span class="pill p-gray">шип</span>' : ""}<div class="muted small">${esc(p.name)}</div><div>${where(p, loc)}</div></div>
        <div class="price">${tg(p.retail)}</div>${q ? `<button class="btn sm ${inC ? "dark" : ""}" data-add="${esc(p.a)}">${inC ? "✓ " + L("В чеке", "Чекте") : "+ " + L("Добавить", "Қосу")}</button>` : `<span class="pill p-gray">${L("нет у вас", "сізде жоқ")}</span>`}</div>`; }).join("")
-      : `<div class="muted" style="padding:14px 4px">${L("Нигде нет", "Ешқайда жоқ")}</div>`;
+      : cars.length ? "" : `<div class="muted" style="padding:14px 4px">${L("Нигде нет", "Ешқайда жоқ")}</div>`);
   };
   const drawCart = () => {
     const lines = S.cart.map((c, i) => { const p = S.items[c.a]; return `<div class="cartline"><div class="info"><span class="brand">${esc(p.brand)}</span><b>${esc(p.size)}</b><div class="muted small">${tg(c.price ?? p.retail)} × ${c.qty} · ${L("в магазине", "дүкенде")} ${qAt(p, loc)}</div></div>
@@ -500,7 +520,9 @@ VIEWS.sell = () => {
   };
   drawRes(); drawCart();
   $("#q").oninput = (e) => { SALE.q = e.target.value; drawRes(); };
-  $("#res").onclick = (e) => { const b = e.target.closest("[data-add]"); if (!b) return; const p = S.items[b.dataset.add];
+  $("#res").onclick = (e) => { const z = e.target.closest("[data-sz]");
+    if (z) { SALE.q = z.dataset.sz; $("#q").value = SALE.q; if (!SALE.car) { SALE.car = z.dataset.car; $("#car").value = SALE.car; } drawRes(); return; }
+    const b = e.target.closest("[data-add]"); if (!b) return; const p = S.items[b.dataset.add];
     const c = S.cart.find((x) => x.a === p.a); if (c) S.cart = S.cart.filter((x) => x !== c); else S.cart.push({ a: p.a, qty: 1 }); drawRes(); drawCart(); };
   $("#svc").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const s = S.settings.services[b.dataset.i];
     const ex = S.svc.find((x) => x.name === s.name); if (ex) S.svc = S.svc.filter((x) => x !== ex); else S.svc.push({ ...s, qty: 1 }); drawCart(); };
@@ -1115,7 +1137,11 @@ VIEWS.settings = () => {
     <div class="card" style="display:flex;flex-direction:column;gap:10px;max-width:720px"><h2>${L("Магазины", "Дүкендер")}</h2><div class="muted small">${L("Склад — один, туда приходит товар. Магазины получают шины со склада и продают. Удалить магазин можно, только когда в нём нет шин.", "Қойма — біреу, тауар соған келеді. Дүкендер шинаны қоймадан алып, сатады. Дүкенді тек онда шина болмағанда жоюға болады.")}</div>
      ${bs.map((b, i) => `<div class="row" style="gap:8px;flex-wrap:nowrap"><input class="f" data-bn="${i}" value="${esc(b.name)}"><button class="btn sm red" data-bdel="${i}">✕</button></div>`).join("")}
      <button class="btn ghost" id="badd" style="align-self:flex-start">+ ${L("Добавить магазин", "Дүкен қосу")}</button>
-     <button class="btn" id="bsave" style="align-self:flex-start">${L("Сохранить магазины", "Дүкендерді сақтау")}</button></div>`;
+     <button class="btn" id="bsave" style="align-self:flex-start">${L("Сохранить магазины", "Дүкендерді сақтау")}</button></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;max-width:720px"><h2>${L("Свои машины для поиска", "Іздеуге арналған көліктер")}</h2>
+     <div class="muted small">${L("В программе уже есть больше 130 популярных машин. Если какой-то нет — добавьте: одна машина на строку, название, черта | и размеры через запятую.", "Бағдарламада 130-дан астам танымал көлік бар. Қайсыбірі жоқ болса — қосыңыз: бір жолға бір көлік, атауы, | сызығы және өлшемдер үтір арқылы.")}</div>
+     <textarea class="f" id="cars" rows="5" placeholder="Toyota Camry 70 гибрид | 215/55 R17, 235/45 R18">${esc(S.settings.cars || "")}</textarea>
+     <button class="btn" id="csave" style="align-self:flex-start">${L("Сохранить машины", "Көліктерді сақтау")}</button></div>`;
     v.oninput = (e) => { const t = e.target.dataset; if (t.n) sv[t.n].name = e.target.value; if (t.p) sv[t.p].price = +e.target.value || 0; if (t.bn) bs[t.bn].name = e.target.value; };
     v.onclick = async (e) => { const t = e.target;
       if (t.dataset.del) { sv.splice(t.dataset.del, 1); draw(); }
@@ -1123,6 +1149,7 @@ VIEWS.settings = () => {
       if (t.dataset.bdel) { bs.splice(t.dataset.bdel, 1); draw(); }
       if (t.id === "badd") { bs.push({ name: L("Магазин ", "Дүкен ") + (bs.length + 1) }); draw(); }
       if (t.id === "bsave") { try { await api("settings", { services: S.settings.services, lowStock: S.settings.lowStock ?? 4, branches: bs }); await loadCatalog(); toast(L("Магазины сохранены", "Дүкендер сақталды")); VIEWS.settings(); } catch (er) { toast(er.message, 1); } }
+      if (t.id === "csave") { try { await api("settings", { services: S.settings.services, lowStock: S.settings.lowStock ?? 4, cars: $("#cars").value }); await loadCatalog(); toast(L("Машины сохранены", "Көліктер сақталды")); } catch (er) { toast(er.message, 1); } }
       if (t.id === "ssave") { try { await api("settings", { services: sv, lowStock: $("#low").value }); await loadCatalog(); toast(L("Сохранено", "Сақталды")); } catch (er) { toast(er.message, 1); } } };
   };
   draw();

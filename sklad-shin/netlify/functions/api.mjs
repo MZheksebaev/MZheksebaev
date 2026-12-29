@@ -351,7 +351,7 @@ const routes = {
 
   "POST settings": async (req, u) => {
     needAdmin(u);
-    const b = await readBody(req, 20000);
+    const b = await readBody(req, 80000);
     const services = (Array.isArray(b.services) ? b.services.slice(0, 40) : [])
       .map((s) => ({ name: str(s.name, 80), price: Math.max(0, int(s.price)) })).filter((s) => s.name);
     const lowStock = Math.max(0, Math.min(100, int(b.lowStock)));
@@ -370,6 +370,8 @@ const routes = {
         }
         next.branches = list;
       }
+      // свои машины управляющего: «Марка Модель | 205/55 R16, 215/55 R17»
+      if (typeof b.cars === "string") next.cars = b.cars.split("\n").map((l) => str(l, 200)).filter((l) => l.includes("|")).slice(0, 300).join("\n");
       cat.settings = next;
     });
     await addLog({ id: newId(), type: "settings", ...who(u), services: services.length, lowStock });
