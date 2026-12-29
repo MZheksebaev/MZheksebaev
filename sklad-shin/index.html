@@ -116,6 +116,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FAFAFA}
 .bcard dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:12px 0 0;font-size:14px}.bcard dd{margin:0;font-weight:700;text-align:right}.bcard dt{color:var(--body)}.kpi.dk.bcard dt{color:#A1A1AA}
 .qi{width:70px;text-align:center;font-weight:700;padding:6px}.qi.bad{border-color:var(--red)!important;color:var(--red);background:#FDE3E3}
 .check{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;cursor:pointer}.check input{margin-top:3px;width:17px;height:17px;accent-color:var(--dark)}
+.ml{display:none}
+@media (max-width:860px){table.sm3 td.hide-sm{display:none}.ml{display:inline;color:var(--body);font-size:12px;margin-right:4px}table.stack.sm3 tr{display:flex;flex-wrap:wrap;gap:4px 16px}table.stack.sm3 td:first-child{flex-basis:100%}table.stack.sm3 td.n{text-align:left}}
 @media (max-width:1000px){.grid3{grid-template-columns:1fr}}
 @media (max-width:860px){
  .sell{grid-template-columns:1fr}
@@ -1000,13 +1002,22 @@ VIEWS.journal = async () => {
   bindMoves($("#jl"), VIEWS.journal);
   bindRA($("#jl"), () => ops);
 };
+function saleMargin(o) {
+  const pc = (m, base) => base > 0 ? ` <span class="muted">${Math.round((m / base) * 100)}%</span>` : "";
+  const rows = o.items.map((i) => { const m = (i.price - i.cost) * i.qty;
+    return `<tr><td><span class="brand">${esc(i.brand)}</span><b>${esc(i.size)}</b> <span class="ml">× ${i.qty} ${pcs()}</span><div class="muted">${esc(i.name)}</div></td><td class="n hide-sm">${i.qty}</td><td class="n"><span class="ml">${L("себест.", "өзіндік")}</span>${fmt(Math.round(i.cost))}</td><td class="n"><span class="ml">${L("продажа", "сату")}</span>${fmt(i.price)}</td><td class="n"><span class="ml">${L("маржа", "маржа")}</span><b class="${m < 0 ? "down" : "up"}">${fmt(Math.round(m))}</b>${pc(m, i.price * i.qty)}</td></tr>`; }).join("");
+  const goods = o.items.reduce((s, i) => s + i.price * i.qty, 0), svc = o.services.reduce((s, x) => s + x.price * x.qty, 0), gm = goods - o.costSum, profit = o.total - o.costSum;
+  return `<div class="tw" style="margin:4px 0"><table class="small stack sm3"><thead><tr><th>${L("Шина", "Шина")}</th><th class="n">${pcs()}</th><th class="n">${L("Себестоимость за 1", "Өзіндік құны, 1 дана")}</th><th class="n">${L("Цена продажи за 1", "Сату бағасы, 1 дана")}</th><th class="n">${L("Маржа всего", "Барлық маржа")}</th></tr></thead><tbody>${rows}
+   ${o.services.map((x) => `<tr><td>🔧 ${esc(x.name)} <span class="ml">× ${x.qty}</span></td><td class="n hide-sm">${x.qty}</td><td class="n hide-sm">—</td><td class="n"><span class="ml">${L("цена", "баға")}</span>${fmt(x.price)}</td><td class="n"><span class="ml">${L("маржа", "маржа")}</span><b class="up">${fmt(x.price * x.qty)}</b></td></tr>`).join("")}</tbody></table></div>
+   <div class="row small" style="gap:6px 18px;flex-wrap:wrap"><span>${L("Себестоимость", "Өзіндік құны")}: <b>${tg(o.costSum)}</b></span><span>${L("Шины по цене продажи", "Шиналар сату бағасымен")}: <b>${tg(goods)}</b></span><span>${L("Маржа на шинах", "Шиналардағы маржа")}: <b>${tg(gm)}</b>${pc(gm, goods)}</span>${svc ? `<span>${L("Услуги", "Қызметтер")}: <b>${tg(svc)}</b></span>` : ""}${o.discount ? `<span class="down">${L("Скидка", "Жеңілдік")} ${o.discountPct}%: <b>−${tg(o.discount)}</b></span>` : ""}<span>${L("Итого прибыль", "Барлық пайда")}: <b class="${profit < 0 ? "down" : "up"}" style="font-size:15px">${tg(profit)}</b></span></div>`;
+}
 function opFull(o) {
   const head = `<div class="row" style="align-items:center;gap:10px"><span class="pill ${OPC[o.type]}">${OPN()[o.type]}</span><b>${dt(o.t)}</b><span class="muted">${esc(o.byName)} (${esc(o.by)})</span>${o.branch ? `<span class="pill p-gray">${esc(locName(o.branch, o.branchName))}</span>` : ""}${o.canceled ? `<span class="pill p-bad">${o.type === "receipt" ? L("отменён", "болдырылмады") : L("отменена", "болдырылмады")} ${dt(o.canceled.t)} · ${esc(o.canceled.byName)}${o.canceled.reason ? ": " + esc(o.canceled.reason) : ""}</span>` : ""}<span class="spacer"></span>${o.type === "sale" ? `<span class="total" style="font-size:20px">${tg(o.total)}</span>` : ""}</div>`;
   let body = "";
   if (o.type === "sale") {
-    body = `<div class="small">${o.items.map((i) => `<div><span class="brand">${esc(i.brand)}</span>${esc(i.size)} · ${esc(i.name)} — <b>${i.qty} ${pcs()}</b> × ${fmt(i.price)}</div>`).join("")}
-     ${o.services.map((s) => `<div>🔧 ${esc(s.name)} × ${s.qty} — ${fmt(s.price * s.qty)}</div>`).join("")}</div>
-     <div class="muted small">${esc(chName(o.channel))} · ${esc(chName(o.pay))}${o.discountPct ? ` · ${L("скидка", "жеңілдік")} ${o.discountPct}% (−${fmt(o.discount)})` : ""}${o.client || o.phone ? " · " + esc([o.client, o.phone, o.car].filter(Boolean).join(", ")) : ""}${isAdmin() ? ` · ${L("прибыль", "пайда")} ${tg(o.total - o.costSum)}` : ""}</div>
+    body = (isAdmin() ? saleMargin(o) : `<div class="small">${o.items.map((i) => `<div><span class="brand">${esc(i.brand)}</span>${esc(i.size)} · ${esc(i.name)} — <b>${i.qty} ${pcs()}</b> × ${fmt(i.price)}</div>`).join("")}
+     ${o.services.map((s) => `<div>🔧 ${esc(s.name)} × ${s.qty} — ${fmt(s.price * s.qty)}</div>`).join("")}</div>`) + `
+     <div class="muted small">${esc(chName(o.channel))} · ${esc(chName(o.pay))}${o.discountPct ? ` · ${L("скидка", "жеңілдік")} ${o.discountPct}% (−${fmt(o.discount)})` : ""}${o.client || o.phone ? " · " + esc([o.client, o.phone, o.car].filter(Boolean).join(", ")) : ""}</div>
      ${(o.notes || []).map((n) => `<div class="note">💬 ${esc(n.text)} <span class="muted small">— ${esc(n.byName)}, ${dt(n.t)}</span></div>`).join("")}
      <div class="row" style="gap:8px;align-items:center"><input class="f" style="flex:1;min-width:180px;padding:7px 10px" placeholder="${L("Комментарий: например, отдал Triangle вместо Onyx", "Түсініктеме: мысалы, Onyx орнына Triangle берілді")}"><button class="btn sm ghost" data-act="note" data-id="${o.id}">${L("Добавить", "Қосу")}</button>
      ${isAdmin() && !o.canceled ? `<button class="btn sm ghost" data-act="resort" data-id="${o.id}">${L("Пересорт", "Қайта сұрыптау")}</button><button class="btn sm red" data-act="cancel" data-id="${o.id}">${L("Отменить", "Болдырмау")}</button>` : ""}</div>`;
