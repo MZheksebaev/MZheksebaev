@@ -116,8 +116,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FAFAFA}
 .bcard dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:12px 0 0;font-size:14px}.bcard dd{margin:0;font-weight:700;text-align:right}.bcard dt{color:var(--body)}.kpi.dk.bcard dt{color:#A1A1AA}
 .qi{width:70px;text-align:center;font-weight:700;padding:6px}.qi.bad{border-color:var(--red)!important;color:var(--red);background:#FDE3E3}
 .check{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;cursor:pointer}.check input{margin-top:3px;width:17px;height:17px;accent-color:var(--dark)}
-.ml{display:none}
-@media (max-width:860px){table.sm3 td.hide-sm{display:none}.ml{display:inline;color:var(--body);font-size:12px;margin-right:4px}table.stack.sm3 tr{display:flex;flex-wrap:wrap;gap:4px 16px}table.stack.sm3 td:first-child{flex-basis:100%}table.stack.sm3 td.n{text-align:left}}
+.ml{display:none}.show-m{display:none}
+@media (max-width:860px){.show-m{display:block}table.sm3 td.hide-sm{display:none}.ml{display:inline;color:var(--body);font-size:12px;margin-right:4px}table.stack.sm3 tr{display:flex;flex-wrap:wrap;gap:4px 16px}table.stack.sm3 td:first-child{flex-basis:100%}table.stack.sm3 td.n{text-align:left}}
 @media (max-width:1000px){.grid3{grid-template-columns:1fr}}
 @media (max-width:860px){
  .sell{grid-template-columns:1fr}
@@ -420,12 +420,12 @@ VIEWS.stock = () => {
     const shown = list.slice(0, SF.page * 100);
     const tq = list.reduce((s, p) => s + QQ(p), 0), tc = list.reduce((s, p) => s + QQ(p) * p.cost, 0), trr = list.reduce((s, p) => s + QQ(p) * p.retail, 0);
     const mine = SF.loc || S.me.branch;
-    $("#stbl").innerHTML = list.length ? `<table class="stack"><thead><tr><th>${L("Шина", "Шина")}</th><th>${L("Сезон", "Маусым")}</th><th class="n">${SF.loc ? esc(locName(SF.loc)) : L("Всего", "Барлығы")}</th><th class="n">${L("Закуп", "Сатып алу")}</th><th class="n">${L("Розница", "Бөлшек")}</th><th class="n">Kaspi</th><th class="n">${L("Маржа", "Маржа")}</th><th>${L("Место", "Орны")}</th></tr></thead><tbody>
+    $("#stbl").innerHTML = list.length ? `<table class="stack"><thead><tr><th>${L("Шина", "Шина")}</th><th>${L("Сезон", "Маусым")}</th><th class="n">${SF.loc ? esc(locName(SF.loc)) : L("Всего", "Барлығы")}</th><th class="n">${L("Себестоимость", "Өзіндік құны")}</th><th class="n">${L("Цена продажи", "Сату бағасы")}</th><th class="n">Kaspi</th><th class="n">${L("Маржа", "Маржа")}</th><th>${L("Место", "Орны")}</th></tr></thead><tbody>
      ${shown.map((p) => { const q = QQ(p), m = p.retail ? Math.round(((p.retail - p.cost) / p.retail) * 100) : 0; const lc = q === 0 ? "var(--body)" : q <= low ? "var(--red)" : "var(--ink)";
-       return `<tr class="click" data-a="${esc(p.a)}"><td><span class="size">${esc(p.size)}</span> <span class="brand">${esc(p.brand)}</span>${p.spike ? `<span class="pill p-gray">${L("шип", "шип")}</span>` : ""}<div class="muted small">${esc(p.name)}</div><div>${where(p, mine)}</div></td>
-       <td class="hide-m">${esc(season(p.season || ""))}</td><td class="n"><b style="color:${lc};font-size:16px">${q}</b> ${pcs()}</td><td class="n hide-m">${fmt(p.cost)}</td><td class="n"><b>${tg(p.retail)}</b></td><td class="n hide-m">${p.kaspi ? fmt(p.kaspi) : '<span class="muted">—</span>'}</td><td class="n hide-m up">${m}%</td><td class="hide-m">${esc(p.place || "")}</td></tr>`; }).join("")}</tbody></table>
+       return `<tr class="click" data-a="${esc(p.a)}"><td><span class="size">${esc(p.size)}</span> <span class="brand">${esc(p.brand)}</span>${p.spike ? `<span class="pill p-gray">${L("шип", "шип")}</span>` : ""}<div class="muted small">${esc(p.name)}</div><div>${where(p, mine)}</div><div class="show-m">${costLine(p)}</div></td>
+       <td class="hide-m">${esc(season(p.season || ""))}</td><td class="n"><b style="color:${lc};font-size:16px">${q}</b> ${pcs()}</td><td class="n hide-m">${fmt(p.cost)}</td><td class="n"><b>${tg(p.retail)}</b></td><td class="n hide-m">${p.kaspi ? fmt(p.kaspi) : '<span class="muted">—</span>'}</td><td class="n hide-m up">+${fmt(Math.round(p.retail - p.cost))}<div class="small">${m}%</div></td><td class="hide-m">${esc(p.place || "")}</td></tr>`; }).join("")}</tbody></table>
      ${list.length > shown.length ? `<div style="padding:14px;text-align:center"><button class="btn ghost" id="more">${L("Показать ещё", "Тағы көрсету")} (${list.length - shown.length})</button></div>` : ""}
-     <div class="row small" style="padding:14px 16px;gap:28px"><span>${L("Найдено", "Табылды")}: <b>${list.length}</b> ${L("позиций", "позиция")} · <b>${fmt(tq)} ${pcs()}</b></span><span>${L("Закуп", "Сатып алу")}: <b>${short(tc)}</b></span><span>${L("Розница", "Бөлшек")}: <b>${short(trr)}</b></span><span class="up">${L("Маржа", "Маржа")}: ${short(trr - tc)}</span></div>`
+     <div class="row small" style="padding:14px 16px;gap:28px"><span>${L("Найдено", "Табылды")}: <b>${list.length}</b> ${L("позиций", "позиция")} · <b>${fmt(tq)} ${pcs()}</b></span><span>${L("Себестоимость", "Өзіндік құны")}: <b>${short(tc)}</b></span><span>${L("По цене продажи", "Сату бағасымен")}: <b>${short(trr)}</b></span><span class="up">${L("Маржа", "Маржа")}: ${short(trr - tc)}</span></div>`
       : `<div class="empty">${ps.length ? L("Ничего не найдено", "Ештеңе табылмады") : L("Склад пустой — загрузите Excel во вкладке «Приход»", "Қойма бос — «Кіріс» бөлімінде Excel жүктеңіз")}</div>`;
     const mb = $("#more"); if (mb) mb.onclick = () => { SF.page++; draw(); };
   };
@@ -518,7 +518,7 @@ VIEWS.sell = () => {
     const list = products().filter((p) => T(p) > 0 && toks.every((t) => (p._k ||= norm(p.size + " " + p.brand + " " + p.name + " " + p.a)).includes(t)))
       .sort((a, b) => (qAt(b, loc) > 0) - (qAt(a, loc) > 0) || a.retail - b.retail).slice(0, 40);
     $("#res").innerHTML = carsHtml + (list.length ? list.map((p) => { const inC = S.cart.find((c) => c.a === p.a), q = qAt(p, loc);
-      return `<div class="res" ${q ? "" : 'style="opacity:.75"'}><div class="info"><span class="brand">${esc(p.brand)}</span><span class="size">${esc(p.size)}</span>${p.spike ? ' <span class="pill p-gray">шип</span>' : ""}<div class="muted small">${esc(p.name)}</div><div>${where(p, loc)}</div></div>
+      return `<div class="res" ${q ? "" : 'style="opacity:.75"'}><div class="info"><span class="brand">${esc(p.brand)}</span><span class="size">${esc(p.size)}</span>${p.spike ? ' <span class="pill p-gray">шип</span>' : ""}<div class="muted small">${esc(p.name)}</div><div>${where(p, loc)}</div>${costLine(p)}</div>
        <div class="price">${tg(p.retail)}</div>${q ? `<button class="btn sm ${inC ? "dark" : ""}" data-add="${esc(p.a)}">${inC ? "✓ " + L("В чеке", "Чекте") : "+ " + L("Добавить", "Қосу")}</button>` : `<span class="pill p-gray">${L("нет у вас", "сізде жоқ")}</span>`}</div>`; }).join("")
       : cars.length ? "" : `<div class="muted" style="padding:14px 4px">${L("Нигде нет", "Ешқайда жоқ")}</div>`);
   };
@@ -1002,6 +1002,11 @@ VIEWS.journal = async () => {
   bindMoves($("#jl"), VIEWS.journal);
   bindRA($("#jl"), () => ops);
 };
+function costLine(p) {
+  if (!isAdmin() || !p.cost) return "";
+  const m = p.retail - p.cost;
+  return `<div class="small" style="margin-top:4px">${L("себест.", "өзіндік")} <b>${fmt(Math.round(p.cost))}</b> · ${L("продажа", "сату")} <b>${fmt(p.retail)}</b> · ${L("маржа", "маржа")} <b class="${m < 0 ? "down" : "up"}">${m < 0 ? "" : "+"}${fmt(Math.round(m))}</b>${p.retail ? ` <span class="muted">${Math.round((m / p.retail) * 100)}%</span>` : ""}</div>`;
+}
 function saleMargin(o) {
   const pc = (m, base) => base > 0 ? ` <span class="muted">${Math.round((m / base) * 100)}%</span>` : "";
   const rows = o.items.map((i) => { const m = (i.price - i.cost) * i.qty;
