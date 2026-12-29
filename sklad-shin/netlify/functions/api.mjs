@@ -4,7 +4,8 @@ import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 
 const st = (name) => getStore({ name, consistency: "strong" });
-const CAT = "iz-catalog", LOG = "iz-log", USERS = "iz-users", META = "iz-meta", ORD = "iz-orders";
+const CAT = "iz-catalog", LOG = "iz-log", USERS = "iz-users", META = "iz-meta", ORD = "iz-orders", DOCS = "iz-docs";
+const docKey = (pfx, id) => pfx + "_" + String(id).replace(/[^a-z0-9-]/gi, "_");
 const LOGIN_RE = /^[a-z0-9_.-]{2,32}$/;
 const MONTH_RE = /^\d{4}-\d{2}$/;
 const MASTER_MAX_DISCOUNT = 5;
@@ -381,8 +382,10 @@ async function doReceipt(u, b) {
     if (!rows.length || rows.length > 5000) bad("Нет строк для прихода");
     const updatePrices = b.updatePrices !== false;
     const id = newId();
+    let lines = [];
     const summary = await updateCatalog((cat) => {
       let qty = 0, costSum = 0, retailSum = 0, created = 0, diffs = [];
+      lines = [];
       if (mode === "set") for (const p of Object.values(cat.items)) p.qty = 0;
       for (const r of rows) {
         const a = str(r.a, 80);
@@ -396,18 +399,103 @@ async function doReceipt(u, b) {
         });
         if (updatePrices || !p.cost) { p.cost = money(r.cost); p.retail = int(r.retail); p.usd = num(r.usd); }
         p.qty += q;
+        if (q) lines.push({ a, qty: q, cost: money(r.cost), retail: int(r.retail), brand: p.brand, size: p.size, name: p.name, season: p.season });
         qty += q; costSum += q * money(r.cost); retailSum += q * int(r.retail);
         if (r.fact != null && int(r.fact) !== int(r.qty)) diffs.push({ a, name: p.name, doc: int(r.qty), fact: int(r.fact) });
       }
       cat.importedAt = new Date().toISOString();
       return { qty, costSum: Math.round(costSum), retailSum, created, positions: rows.length, diffs: diffs.slice(0, 300) };
     });
-    const op = { id, type: "receipt", ...who(u), mode, file: str(b.file, 120), supplier: str(b.supplier, 80), doc: str(b.doc, 60), ...summary };
+    await st(DOCS).setJSON(docKey("r", id), { id, lines });
+    const op = { id, type: "receipt", ...who(u), mode, file: str(b.file, 120), supplier: str(b.supplier, 80), doc: str(b.doc, 60), ...summary, hasLines: true };
     await addLog(op);
     return op;
 }
 
 const routes2 = {
+  // Все приходы и списания за всё время (для вкладки «Приходы» и отчёта по завозу)
+  "GET receipts": async (req, u) => {
+    needAdmin(u);
+    const s = st(LOG);
+    const { blobs } = await s.list();
+    const months = (await Promise.all(blobs.filter((x) => MONTH_RE.test(x.key)).map((x) => s.get(x.key, { type: "json" })))).flat().filter(Boolean);
+    const list = months.filter((o) => o.type === "receipt" || o.type === "writeoff").map(({ diffs, ...o }) => ({ ...o, diffCount: diffs?.length || 0 }));
+    list.sort((a, b) => String(b.t).localeCompare(String(a.t)));
+    return { list };
+  },
+
+  // Состав прихода или списания
+  "GET doc": async (req, u) => {
+    needAdmin(u);
+    const q = new URL(req.url).searchParams, kind = q.get("kind") === "w" ? "w" : "r";
+    const d = await st(DOCS).get(docKey(kind, str(q.get("id"), 60)), { type: "json" });
+    return { lines: d?.lines || null };
+  },
+
+  // Отмена прихода: шины снимаются со Склада, запись остаётся перечёркнутой
+  "POST rcancel": async (req, u) => {
+    needAdmin(u);
+    const b = await readBody(req, 3_000_000);
+    const id = str(b.id, 60), reason = str(b.reason, 300);
+    if (!reason) bad("Напишите причину отмены");
+    if (!MONTH_RE.test(id.slice(0, 7))) bad("Приход не найден");
+    const rc = ((await st(LOG).get(id.slice(0, 7), { type: "json" })) || []).find((o) => o.id === id && o.type === "receipt");
+    if (!rc) bad("Приход не найден", 404);
+    if (rc.canceled) bad("Этот приход уже отменён");
+    if (rc.mode === "set") bad("«Начальный остаток» отменить нельзя — загрузите правильный файл как начальный остаток или сделайте корректировку");
+    let lines = (await st(DOCS).get(docKey("r", id), { type: "json" }))?.lines;
+    if (!lines) {
+      // старый приход: состав не сохранён — просим тот же файл и сверяем итог
+      const rows = Array.isArray(b.rows) ? b.rows : [];
+      if (!rows.length) bad("Для этого прихода выберите тот же Excel файл");
+      lines = rows.map((r) => ({ a: str(r.a, 80), qty: Math.max(0, int(r.fact ?? r.qty)) })).filter((l) => l.a && l.qty);
+      const tq = lines.reduce((x, l) => x + l.qty, 0);
+      if (tq !== rc.qty) bad(`Это не тот файл: в приходе ${rc.qty} шт, в файле ${tq} шт`);
+    }
+    const need = {}; for (const l of lines) need[l.a] = (need[l.a] || 0) + l.qty;
+    await updateLog(id.slice(0, 7), (list) => { const op = list.find((o) => o.id === id); if (op.canceled) bad("Этот приход уже отменён"); op.canceled = { ...who(u), reason }; });
+    try {
+      await updateCatalog((cat) => {
+        const short = Object.entries(need).filter(([a, q]) => (cat.items[a]?.qty || 0) < q);
+        if (short.length) bad(`Нельзя отменить: часть шин из этого прихода уже продали или раздали по магазинам (позиций: ${short.length}). Например: ${short.slice(0, 3).map(([a, q]) => `${cat.items[a]?.name || a} (на складе ${cat.items[a]?.qty || 0}, в приходе ${q})`).join("; ")}`);
+        for (const [a, q] of Object.entries(need)) cat.items[a].qty -= q;
+      });
+    } catch (e) {
+      await updateLog(id.slice(0, 7), (list) => { const op = list.find((o) => o.id === id); delete op.canceled; });
+      throw e;
+    }
+    const qty = Object.values(need).reduce((x, q) => x + q, 0);
+    await addLog({ id: newId(), type: "rcancel", ...who(u), receipt: id, reason, file: rc.file, qty, costSum: rc.costSum, receiptT: rc.t });
+    return { ok: true, qty };
+  },
+
+  // Списание остатков (утиль, возврат на завод, брак): остатки в ноль, запись в журнале
+  "POST writeoff": async (req, u) => {
+    needAdmin(u);
+    const b = await readBody(req, 5000);
+    const reason = str(b.reason, 60), note = str(b.note, 300), loc = str(b.loc, 20) || "all";
+    if (!reason) bad("Выберите причину списания");
+    const f = { season: str(b.season, 20), brand: str(b.brand, 40), size: str(b.size, 30) };
+    const id = newId();
+    let lines = [];
+    const sum = await updateCatalog((cat) => {
+      lines = [];
+      const locs = loc === "all" ? [SKLAD, ...branchList(cat).map((x) => x.id)] : [loc];
+      if (loc !== "all" && !isLoc(cat, loc)) bad("Точка не найдена");
+      for (const p of Object.values(cat.items)) {
+        if ((f.season && p.season !== f.season) || (f.brand && p.brand !== f.brand) || (f.size && p.size !== f.size)) continue;
+        for (const l of locs) { const q = qAt(p, l); if (q > 0) { addAt(p, l, -q); lines.push({ a: p.a, brand: p.brand, size: p.size, name: p.name, season: p.season, loc: l, qty: q, cost: p.cost, retail: p.retail }); } }
+      }
+      if (!lines.length) bad("Нечего списывать: по этим условиям шин нет");
+      return { qty: lines.reduce((x, l) => x + l.qty, 0), costSum: Math.round(lines.reduce((x, l) => x + l.qty * l.cost, 0)), retailSum: Math.round(lines.reduce((x, l) => x + l.qty * l.retail, 0)), positions: lines.length,
+        locName: loc === "all" ? "Все точки" : locName(cat, loc) };
+    });
+    await st(DOCS).setJSON(docKey("w", id), { id, lines });
+    const op = { id, type: "writeoff", ...who(u), loc, reason, note, filter: f, ...sum };
+    await addLog(op);
+    return { ok: true, op };
+  },
+
   "POST settings": async (req, u) => {
     needAdmin(u);
     const b = await readBody(req, 80000);
