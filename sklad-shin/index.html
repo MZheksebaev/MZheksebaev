@@ -569,25 +569,32 @@ VIEWS.sell = () => {
 
 // ---------- Приход из Excel ----------
 const RC = { rows: null, file: "", mode: "add", supplier: "", doc: "", page: 1, onlyDiff: false, q: "", prices: true };
-function parseSheet(ws) {
-  const A = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
-  let h = -1; const col = {};
+const COLF = [["a", "Артикул", 1], ["name", "Номенклатура / Размер", 1], ["brand", "Бренд", 0], ["radius", "Радиус", 0], ["usd", "USD", 0], ["cost", "Закуп (KZT / Тенге)", 1], ["retail", "Розница (Retail KZT)", 1], ["qty", "Количество (в наличии / Остаток)", 1]];
+const COLRX = { a: /артикул|^код|sku/, brand: /бренд|производ|марка|фирма/, radius: /радиус|^r$/, name: /номенклатур|наименован|размер|назван|товар|модел|описан|^шина/,
+  usd: /^usd$|\$|доллар/, kaspi: /kaspi|каспи/, retail: /retail|розниц|продаж/, cost: /^kzt$|тенге|закуп|себестоим|приход|^цена$|^цена\s*kzt/, qty: /налич|остат|кол-?во|количеств|^шт|^qty/ };
+const colKey = (r) => r.filter(Boolean).join("|");
+function sheetRows(ws) { return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null }); }
+function detectCols(A) {
   for (let i = 0; i < Math.min(30, A.length); i++) {
-    const r = (A[i] || []).map((x) => String(x ?? "").trim().toLowerCase());
-    if (r.some((x) => /артикул/.test(x)) && r.some((x) => /номенклатур|наименован/.test(x))) {
-      h = i;
-      r.forEach((x, j) => {
-        if (/артикул/.test(x)) col.a ??= j; else if (/бренд|производ/.test(x)) col.brand ??= j; else if (/радиус/.test(x)) col.radius ??= j;
-        else if (/номенклатур|наименован/.test(x)) col.name ??= j; else if (/^usd$|\$/.test(x)) col.usd ??= j;
-        else if (/kaspi|каспи/.test(x)) col.kaspi ??= j; else if (/retail|розниц/.test(x)) col.retail ??= j;
-        else if (/^kzt$|закуп|^цена$/.test(x)) col.cost ??= j; else if (/налич|кол-?во|количеств|остат/.test(x)) col.qty ??= j;
-      });
-      break;
-    }
+    const r = (A[i] || []).map((x) => String(x ?? "").replace(/\s+/g, " ").trim().toLowerCase());
+    if (!r.some((x) => COLRX.a.test(x))) continue;
+    const saved = JSON.parse(localStorage.getItem("iz_colmap") || "{}")[colKey(r)];
+    if (saved) return { h: i, col: saved };
+    const col = {};
+    // order matters: specific fields first, so "Kaspi KZT" is not taken as cost and "Заказ/Количество" loses to "Остаток"
+    for (const k of ["a", "kaspi", "retail", "usd", "radius", "brand", "name", "cost"]) { const j = r.findIndex((x, j) => x && COLRX[k].test(x) && !Object.values(col).includes(j)); if (j >= 0) col[k] = j; }
+    const qPref = r.findIndex((x, j) => /налич|остат/.test(x) && !Object.values(col).includes(j));
+    const qAny = r.findIndex((x, j) => x && COLRX.qty.test(x) && !/заказ|резерв/.test(x) && !Object.values(col).includes(j));
+    if (qPref >= 0) col.qty = qPref; else if (qAny >= 0) col.qty = qAny;
+    return { h: i, col };
   }
-  const need = { a: "Артикул", name: "Номенклатура", cost: "KZT", retail: "Retail KZT", qty: "в наличии" };
-  const miss = Object.keys(need).filter((k) => col[k] == null).map((k) => need[k]);
-  if (h < 0 || miss.length) throw new Error(L("Не нашёл колонки: ", "Бағандар табылмады: ") + (h < 0 ? "Артикул, Номенклатура" : miss.join(", ")));
+  return { h: -1, col: {} };
+}
+function parseSheet(ws, forced) {
+  const A = sheetRows(ws);
+  const { h, col } = forced || detectCols(A);
+  const miss = COLF.filter(([k, , req]) => req && col[k] == null).map(([, n]) => n);
+  if (h < 0 || miss.length) { const e = new Error(L("Не нашёл колонки: ", "Бағандар табылмады: ") + (h < 0 ? "Артикул" : miss.join(", "))); e.needMap = { A, h, col }; throw e; }
   const out = [];
   for (const r of A.slice(h + 1)) {
     const a = String(r[col.a] ?? "").trim(), name = String(r[col.name] ?? "").replace(/\s+/g, " ").trim();
@@ -608,10 +615,34 @@ function parseSheet(ws) {
   if (!out.length) throw new Error(L("В файле нет строк с товаром", "Файлда тауар жолдары жоқ"));
   return out;
 }
+function colMapModal(ws, nm, done) {
+  const A = nm.A; let h = nm.h;
+  if (h < 0) { let best = 0, bi = 0; for (let i = 0; i < Math.min(30, A.length); i++) { const n = (A[i] || []).filter((x) => typeof x === "string" && x.trim()).length; if (n > best) { best = n; bi = i; } } h = bi; }
+  const head = A[h] || [], width = Math.max(...A.slice(h, h + 40).map((r) => (r || []).length), head.length);
+  const sample = (j) => { for (const r of A.slice(h + 1, h + 60)) { const v = r && r[j]; if (v != null && String(v).trim() && !/итого/i.test(String(v))) return String(v).slice(0, 40); } return ""; };
+  const letter = (j) => (j >= 26 ? String.fromCharCode(64 + Math.floor(j / 26)) : "") + String.fromCharCode(65 + (j % 26));
+  const opts = (k) => `<option value="">${L("— нет такой колонки —", "— мұндай баған жоқ —")}</option>` + Array.from({ length: width }, (_, j) =>
+    `<option value="${j}" ${nm.col[k] === j ? "selected" : ""}>${letter(j)} · ${esc(String(head[j] ?? "").trim() || L("без названия", "атаусыз"))}${sample(j) ? " — " + esc(sample(j)) : ""}</option>`).join("");
+  modal(`<h2>${L("Помогите найти колонки", "Бағандарды табуға көмектесіңіз")}</h2>
+   <div class="muted">${L("Программа не узнала часть колонок в этой таблице. Выберите, где что лежит, — она запомнит, и такие таблицы дальше пойдут сами. Лишние колонки (резервы, заказ) просто не выбирайте.", "Бағдарлама кейбір бағандарды танымады. Қайсысы қайда екенін таңдаңыз — ол есте сақтайды.")}</div>
+   <div style="display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin:16px 0">
+   ${COLF.map(([k, n, req]) => `<b style="${req && nm.col[k] == null ? "color:var(--red)" : ""}">${n}${req ? " *" : ""}</b><select class="f" data-k="${k}">${opts(k)}</select>`).join("")}</div>
+   <div class="muted small">${L("* — обязательные. Строка заголовков: ", "* — міндетті. Тақырып жолы: ")}${h + 1}</div>
+   <div class="row" style="justify-content:flex-end;gap:10px;margin-top:14px"><button class="btn ghost" data-close>${L("Отмена", "Болдырмау")}</button><button class="btn" id="cmok">${L("Готово, показать", "Дайын, көрсету")}</button></div>`,
+   (c, close) => { c.style.width = "min(720px,100%)";
+    c.querySelector("#cmok").onclick = () => {
+      const col = {}; c.querySelectorAll("[data-k]").forEach((x) => { if (x.value !== "") col[x.dataset.k] = +x.value; });
+      try { const rows = parseSheet(ws, { h, col });
+        const r = (A[h] || []).map((x) => String(x ?? "").replace(/\s+/g, " ").trim().toLowerCase());
+        const m = JSON.parse(localStorage.getItem("iz_colmap") || "{}"); m[colKey(r)] = col; localStorage.setItem("iz_colmap", JSON.stringify(m));
+        close(); done(rows); }
+      catch (err) { toast(err.message, 1); }
+    }; });
+}
 VIEWS.receipt = () => {
   const v = $("#view");
   if (!RC.rows) {
-    v.innerHTML = `<div><h1>${L("Приход из Excel", "Excel-ден кіріс")}</h1><div class="muted">${L("Загрузите таблицу поставщика. Программа сама найдёт колонки: Артикул, Бренд, Номенклатура, KZT, Retail KZT, в наличии.", "Жеткізушінің кестесін жүктеңіз. Бағдарлама бағандарды өзі табады: Артикул, Бренд, Номенклатура, KZT, Retail KZT, в наличии.")}</div></div>
+    v.innerHTML = `<div><h1>${L("Приход из Excel", "Excel-ден кіріс")}</h1><div class="muted">${L("Загрузите таблицу поставщика. Программа сама найдёт колонки: Артикул, Бренд, Номенклатура или Размер, KZT или Тенге, Retail KZT, в наличии или Остаток. Если не узнает — спросит.", "Жеткізушінің кестесін жүктеңіз. Бағдарлама бағандарды өзі табады: Артикул, Бренд, Номенклатура немесе Размер, KZT немесе Тенге, Retail KZT, в наличии немесе Остаток. Танымаса — сұрайды.")}</div></div>
     <label class="card" style="border:2px dashed #D4D4D8;text-align:center;padding:50px 20px;cursor:pointer;display:block">
      <div style="font-size:40px">📄</div><h2 style="margin:8px 0">${L("Выберите файл Excel", "Excel файлын таңдаңыз")}</h2><div class="muted">.xlsx / .xls · ${L("ничего не попадёт на склад, пока вы не нажмёте «Провести»", "«Өткізу» батырмасын баспайынша, қоймаға ештеңе түспейді")}</div>
      <input type="file" id="xf" accept=".xlsx,.xls,.xlsm,.csv" class="hidden"></label>
@@ -620,8 +651,11 @@ VIEWS.receipt = () => {
     $("#xf").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       if (!window.XLSX) return toast(L("Подождите секунду и выберите файл снова", "Бір секунд күтіп, файлды қайта таңдаңыз"), 1);
-      try { const wb = XLSX.read(await f.arrayBuffer(), { type: "array" }); RC.rows = parseSheet(wb.Sheets[wb.SheetNames[0]]); RC.file = f.name; RC.page = 1; RC.mode = products().length ? "add" : "set"; VIEWS.receipt(); }
-      catch (err) { toast(err.message, 1); }
+      const done = (rows) => { RC.rows = rows; RC.file = f.name; RC.page = 1; RC.mode = products().length ? "add" : "set"; VIEWS.receipt(); };
+      let ws;
+      try { const wb = XLSX.read(await f.arrayBuffer(), { type: "array" }); ws = wb.Sheets[wb.SheetNames[0]]; done(parseSheet(ws)); }
+      catch (err) { if (err.needMap) colMapModal(ws, err.needMap, done); else toast(err.message, 1); }
+      e.target.value = "";
     };
     return;
   }
